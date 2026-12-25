@@ -33,6 +33,7 @@
           <button class="nav-link" type="button" data-view="calendar"><span class="nav-icon">▦</span><span>Calendar</span><span class="nav-arrow">›</span></button>
           <button class="nav-link" type="button" data-view="goals"><span class="nav-icon">◎</span><span>Goals & habits</span><span class="nav-arrow">›</span></button>
           <button class="nav-link" type="button" data-view="driving"><span class="nav-icon">↗</span><span>Driving log</span><span class="nav-arrow">›</span></button>
+          <button class="nav-link" type="button" data-view="home"><span class="nav-icon">◐</span><span>Home lights</span><span class="nav-arrow">›</span></button>
         </nav>
 
         <div class="sidebar-note">
@@ -331,6 +332,39 @@
             </section>
           </div>
           <p class="privacy-note"><span aria-hidden="true">⌑</span> Practice times stay in this browser unless you export a backup.</p>
+        </section>
+
+        <section class="view-panel" id="view-home" aria-labelledby="page-title-home" hidden>
+          <div class="page-heading">
+            <div><p class="eyebrow">YOUR HOME, FROM HERE</p><h1 id="page-title-home">Home lights</h1><p class="subheading">Control your Matter lights through Home Assistant — right from your dashboard.</p></div>
+            <button class="button button-quiet" type="button" id="haRefresh" disabled>Refresh lights</button>
+          </div>
+          <div class="home-layout">
+            <section class="panel-card ha-connect-card" aria-labelledby="haConnectTitle">
+              <div class="section-heading"><div><p class="section-kicker">CONNECT TO HOME ASSISTANT</p><h2 id="haConnectTitle">Link your Home Assistant</h2></div><span class="count-pill" id="haConnectionPill">Not connected</span></div>
+              <p class="card-description">Matter lights show up in Home Assistant as <strong>light</strong> entities. Enter your Home Assistant address and a long-lived access token — it is stored only in this browser, never in this website's code.</p>
+              <form id="haForm" class="stacked-form">
+                <label class="field-label">Home Assistant URL<input id="haBaseUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://your-home.ui.nabu.casa" required></label>
+                <label class="field-label">Long-lived access token<input id="haToken" type="password" autocomplete="off" spellcheck="false" placeholder="Paste token from your Home Assistant profile" required></label>
+                <div class="ha-actions">
+                  <button class="button button-dark" type="submit" id="haConnect">Connect &amp; load lights</button>
+                  <button class="button button-outline" type="button" id="haDisconnect">Disconnect</button>
+                </div>
+              </form>
+              <p class="ha-status" id="haStatus" role="status" aria-live="polite">Not connected yet. Add your Home Assistant URL and token to load your lights.</p>
+              <div class="ha-help">
+                <strong>Getting a token</strong>
+                <p>In Home Assistant, open your profile (bottom of the sidebar) → <em>Security</em> → <em>Create token</em> under “Long-lived access tokens”, then paste it here.</p>
+                <strong>About the URL</strong>
+                <p>Because this dashboard is served over HTTPS, your browser can only reach Home Assistant at an <strong>HTTPS</strong> address that allows this site — for example Home Assistant Cloud (<code>https://….ui.nabu.casa</code>) or your own HTTPS reverse proxy. A plain <code>http://192.168…</code> address will be blocked by the browser as mixed content.</p>
+              </div>
+            </section>
+            <section class="panel-card ha-lights-card" aria-labelledby="haLightsTitle">
+              <div class="section-heading"><div><p class="section-kicker">MATTER LIGHTS VIA HOME ASSISTANT</p><h2 id="haLightsTitle">Your lights</h2></div><span class="count-pill" id="haLightCount">0 lights</span></div>
+              <div class="ha-lights-grid" id="haLights"></div>
+              <p class="empty-copy" id="haLightsEmpty">Connect above and your lights will appear here with on/off controls.</p>
+            </section>
+          </div>
         </section>
       </main>
     </div>

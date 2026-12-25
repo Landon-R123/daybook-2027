@@ -897,6 +897,142 @@
     });
   }
 
+  /* Home Assistant (Matter lights via HA light entities).
+     Config lives ONLY in this browser's localStorage under its own key.
+     No token is ever in source files, commits, or the exported planner backup. */
+  const HA_KEY = 'daybook-home-assistant-v1';
+  let haLights = [];
+
+  function loadHaConfig() {
+    try {
+      const raw = localStorage.getItem(HA_KEY);
+      if (!raw) return null;
+      const cfg = JSON.parse(raw);
+      return cfg && cfg.baseUrl && cfg.token ? { baseUrl: String(cfg.baseUrl).replace(/\/+$/, ''), token: String(cfg.token) } : null;
+    } catch (error) { return null; }
+  }
+  function saveHaConfig(cfg) {
+    try { localStorage.setItem(HA_KEY, JSON.stringify(cfg)); } catch (error) { /* private mode */ }
+  }
+  function clearHaConfig() {
+    try { localStorage.removeItem(HA_KEY); } catch (error) { /* ignore */ }
+  }
+  function haSetStatus(message, kind) {
+    const el = byId('haStatus');
+    if (!el) return;
+    el.textContent = message;
+    el.className = 'ha-status' + (kind ? ` is-${kind}` : '');
+    const pill = byId('haConnectionPill');
+    if (pill) pill.textContent = kind === 'ok' ? 'Connected' : kind === 'error' ? 'Connection problem' : 'Not connected';
+  }
+  async function haRequest(cfg, path, options = {}) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      return await fetch(`${cfg.baseUrl}${path}`, {
+        ...options,
+        signal: controller.signal,
+        headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json', ...(options.headers || {}) }
+      });
+    } finally { clearTimeout(timer); }
+  }
+  function haFriendlyError(error, cfg) {
+    if (error && error.name === 'AbortError') return 'Home Assistant took too long to respond. Check the URL and your connection, then try Refresh.';
+    if (cfg && location.protocol === 'https:' && !cfg.baseUrl.startsWith('https:')) {
+      return 'This dashboard is served over HTTPS, so the browser blocks plain HTTP Home Assistant addresses (like http://192.168…). Use an HTTPS Home Assistant address — Home Assistant Cloud or your own HTTPS proxy.';
+    }
+    return 'Could not reach Home Assistant from this browser. Check the URL, make sure Home Assistant is online, and that it allows access from this site (CORS). If you use a local http:// address, switch to an HTTPS address such as Home Assistant Cloud.';
+  }
+  function haRenderLights() {
+    const wrap = byId('haLights');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    haLights.forEach((light) => {
+      const on = light.state === 'on';
+      const card = document.createElement('article');
+      card.className = 'ha-light-card' + (on ? ' is-on' : '');
+      card.dataset.entityId = light.entity_id;
+      const name = (light.attributes && light.attributes.friendly_name) || light.entity_id;
+      card.innerHTML = `<div class="ha-light-top"><span class="ha-light-icon" aria-hidden="true">◐</span><span class="ha-light-name"><strong></strong><small></small></span><span class="ha-light-state">${on ? 'On' : 'Off'}</span></div><div class="ha-light-controls"><button type="button" class="button ${on ? 'button-outline' : 'button-dark'}" data-ha-action="turn_on" ${on ? 'disabled' : ''}>Turn on</button><button type="button" class="button ${on ? 'button-dark' : 'button-outline'}" data-ha-action="turn_off" ${on ? '' : 'disabled'}>Turn off</button></div>`;
+      card.querySelector('.ha-light-name strong').textContent = name;
+      card.querySelector('.ha-light-name small').textContent = light.entity_id;
+      wrap.appendChild(card);
+    });
+    byId('haLightCount').textContent = `${haLights.length} ${haLights.length === 1 ? 'light' : 'lights'}`;
+    byId('haLightsEmpty').hidden = haLights.length > 0;
+  }
+  async function haLoadLights(cfg) {
+    haSetStatus('Connecting to Home Assistant…');
+    const response = await haRequest(cfg, '/api/states');
+    if (response.status === 401 || response.status === 403) throw Object.assign(new Error('auth'), { status: response.status });
+    if (!response.ok) throw new Error(`Home Assistant returned ${response.status}.`);
+    const states = await response.json();
+    haLights = (Array.isArray(states) ? states : []).filter((s) => s && typeof s.entity_id === 'string' && s.entity_id.startsWith('light.'));
+    haRenderLights();
+    haSetStatus(haLights.length ? `Connected — ${haLights.length} light${haLights.length === 1 ? '' : 's'} found, including your Matter lights.` : 'Connected, but Home Assistant has no light entities yet. Matter lights appear here once they are added in Home Assistant.', 'ok');
+    byId('haRefresh').disabled = false;
+  }
+  async function haConnect() {
+    const baseUrl = byId('haBaseUrl').value.trim().replace(/\/+$/, '');
+    const token = byId('haToken').value.trim();
+    if (!baseUrl || !token) { haSetStatus('Enter both your Home Assistant URL and your long-lived access token.', 'error'); return; }
+    let parsed;
+    try { parsed = new URL(baseUrl); } catch (error) { haSetStatus('That Home Assistant URL does not look valid. Paste the full address, for example https://your-home.ui.nabu.casa', 'error'); return; }
+    if (!['http:', 'https:'].includes(parsed.protocol)) { haSetStatus('The Home Assistant URL must start with https:// (or http:// on a local network).', 'error'); return; }
+    const cfg = { baseUrl, token };
+    saveHaConfig(cfg);
+    try { await haLoadLights(cfg); }
+    catch (error) {
+      if (error.status === 401 || error.status === 403) haSetStatus('Home Assistant rejected that token. Create a fresh long-lived access token in your Home Assistant profile and paste it again.', 'error');
+      else haSetStatus(haFriendlyError(error, cfg), 'error');
+    }
+  }
+  async function haToggle(entityId, action) {
+    const cfg = loadHaConfig();
+    if (!cfg) { haSetStatus('Connect to Home Assistant first.', 'error'); return; }
+    try {
+      const response = await haRequest(cfg, `/api/services/light/${action}`, { method: 'POST', body: JSON.stringify({ entity_id: entityId }) });
+      if (response.status === 401 || response.status === 403) { haSetStatus('Home Assistant rejected that token. Paste a fresh long-lived access token.', 'error'); return; }
+      if (!response.ok) { haSetStatus(`Home Assistant could not ${action === 'turn_on' ? 'turn on' : 'turn off'} that light (error ${response.status}).`, 'error'); return; }
+      const light = haLights.find((l) => l.entity_id === entityId);
+      if (light) light.state = action === 'turn_on' ? 'on' : 'off';
+      haRenderLights();
+      haSetStatus(`Sent ${action === 'turn_on' ? 'on' : 'off'} to ${entityId}.`, 'ok');
+    } catch (error) { haSetStatus(haFriendlyError(error, cfg), 'error'); }
+  }
+  function haInit() {
+    const cfg = loadHaConfig();
+    if (cfg) {
+      byId('haBaseUrl').value = cfg.baseUrl;
+      byId('haToken').value = cfg.token;
+      haLoadLights(cfg).catch((error) => {
+        if (error.status === 401 || error.status === 403) haSetStatus('Saved token was rejected. Paste a fresh long-lived access token and connect again.', 'error');
+        else haSetStatus(haFriendlyError(error, cfg), 'error');
+      });
+    }
+    byId('haForm').addEventListener('submit', (event) => { event.preventDefault(); haConnect(); });
+    byId('haRefresh').addEventListener('click', () => {
+      const current = loadHaConfig();
+      if (!current) { haSetStatus('Connect to Home Assistant first.', 'error'); return; }
+      haLoadLights(current).catch((error) => haSetStatus(error.status ? 'Home Assistant rejected that token. Paste a fresh one.' : haFriendlyError(error, current), 'error'));
+    });
+    byId('haDisconnect').addEventListener('click', () => {
+      clearHaConfig();
+      haLights = [];
+      byId('haToken').value = '';
+      byId('haRefresh').disabled = true;
+      haRenderLights();
+      haSetStatus('Disconnected. Your Home Assistant URL and token were removed from this browser.');
+    });
+    byId('haLights').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-ha-action]');
+      if (!button || button.disabled) return;
+      const card = button.closest('[data-entity-id]');
+      if (card) haToggle(card.dataset.entityId, button.dataset.haAction);
+    });
+  }
+
   bindEvents();
+  haInit();
   renderAll();
 })();
