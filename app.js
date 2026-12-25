@@ -1,0 +1,798 @@
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'daybook-2027-v1';
+  const YEAR = 2027;
+  const SCHOOL_START = '2027-01-05';
+  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const CATEGORY_NAMES = { school: 'School', workout: 'Workout', driving: 'Driving', focus: 'Focus', personal: 'Personal' };
+  const byId = (id) => document.getElementById(id);
+  let currentView = 'day';
+  let toastTimer;
+
+  function makeId() {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  function defaults() {
+    return {
+      selectedDate: '2027-01-05',
+      month: '2027-01',
+      school: { start: '', end: '', days: [1, 2, 3, 4, 5] },
+      schoolOff: {},
+      events: {},
+      habits: {},
+      tasks: {},
+      drives: [],
+      targets: { water: 8, sleep: 8, walk: 20 },
+      goals: [
+        { id: makeId(), name: 'Schoolwork focus sessions', target: 5, unit: 'sessions', period: 'week', progressByPeriod: {} },
+        { id: makeId(), name: 'Workouts', target: 3, unit: 'workouts', period: 'week', progressByPeriod: {} },
+        { id: makeId(), name: 'Driving practice', target: 2, unit: 'sessions', period: 'week', progressByPeriod: {} }
+      ],
+      carryovers: []
+    };
+  }
+
+  function normalizeState(value) {
+    const base = defaults();
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return base;
+    const normalized = {
+      ...base,
+      ...value,
+      school: { ...base.school, ...(value.school || {}) },
+      targets: { ...base.targets, ...(value.targets || {}) },
+      schoolOff: value.schoolOff && typeof value.schoolOff === 'object' ? value.schoolOff : {},
+      events: value.events && typeof value.events === 'object' ? value.events : {},
+      habits: value.habits && typeof value.habits === 'object' ? value.habits : {},
+      tasks: value.tasks && typeof value.tasks === 'object' ? value.tasks : {},
+      drives: Array.isArray(value.drives) ? value.drives : [],
+      goals: Array.isArray(value.goals) ? value.goals.map((goal) => ({
+        id: goal.id || makeId(),
+        name: String(goal.name || 'Untitled goal'),
+        target: positive(goal.target, 1),
+        unit: String(goal.unit || 'sessions'),
+        period: ['week', 'month', 'year'].includes(goal.period) ? goal.period : 'week',
+        progressByPeriod: goal.progressByPeriod && typeof goal.progressByPeriod === 'object'
+          ? goal.progressByPeriod
+          : { [goal.period === 'year' ? YEAR : '2027-01']: positive(goal.progress, 0) },
+        sourceCarryOverId: goal.sourceCarryOverId || null
+      })) : base.goals,
+      carryovers: Array.isArray(value.carryovers) ? value.carryovers
+        .filter((item) => item && typeof item === 'object')
+        .map((item) => ({
+          id: String(item.id || makeId()),
+          title: String(item.title || 'Untitled carry-over').slice(0, 100),
+          status: ['review', 'carried', 'set-aside'].includes(item.status) ? item.status : 'review',
+          linkedGoalId: item.linkedGoalId ? String(item.linkedGoalId) : null
+        })) : base.carryovers
+    };
+    if (!isValidDate(normalized.selectedDate)) normalized.selectedDate = SCHOOL_START;
+    if (!/^2027-(0[1-9]|1[0-2])$/.test(normalized.month || '')) normalized.month = normalized.selectedDate.slice(0, 7);
+    if (!Array.isArray(normalized.school.days)) normalized.school.days = [1, 2, 3, 4, 5];
+    normalized.school.days = normalized.school.days.map(Number).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6);
+    normalized.targets.water = bounded(positive(normalized.targets.water, 8), 1, 30);
+    normalized.targets.sleep = bounded(positive(normalized.targets.sleep, 8), 1, 24);
+    normalized.targets.walk = bounded(positive(normalized.targets.walk, 20), 1, 180);
+    return normalized;
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? normalizeState(JSON.parse(raw)) : defaults();
+    } catch (error) {
+      return defaults();
+    }
+  }
+
+  let state = loadState();
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (error) {
+      showToast('Could not save in this browser. Export a backup or free browser storage.');
+    }
+  }
+
+  function positive(value, fallback) {
+    const number = Number(value);
+    return Number.isFinite(number) && number >= 0 ? number : fallback;
+  }
+
+  function bounded(value, min, max) { return Math.min(max, Math.max(min, value)); }
+  function dateFromISO(value) {
+    const [year, month, day] = value.split('-').map(Number);
+    return new Date(year, month - 1, day, 12, 0, 0, 0);
+  }
+  function isoDate(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  function isValidDate(value) {
+    if (!/^2027-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value || '')) return false;
+    const date = dateFromISO(value);
+    return date.getFullYear() === YEAR && isoDate(date) === value;
+  }
+  function dateInYear(date) { return date.getFullYear() === YEAR; }
+  function clampDate(date) {
+    if (date.getFullYear() < YEAR) return new Date(YEAR, 0, 1, 12);
+    if (date.getFullYear() > YEAR) return new Date(YEAR, 11, 31, 12);
+    return date;
+  }
+  function monthBounds(monthString) {
+    const [year, month] = monthString.split('-').map(Number);
+    return { year, monthIndex: month - 1, days: new Date(year, month, 0).getDate() };
+  }
+  function mondayFirstIndex(day) { return (day + 6) % 7; }
+  function formatLongDate(value) {
+    return dateFromISO(value).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  }
+  function formatShortDate(value) {
+    return dateFromISO(value).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+  function monthTitle(monthString) {
+    const [year, month] = monthString.split('-').map(Number);
+    return `${MONTH_NAMES[month - 1]} ${year}`;
+  }
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  }
+  function timeLabel(time) {
+    if (!time) return '';
+    const [hourRaw, minute] = time.split(':').map(Number);
+    const hour = hourRaw % 12 || 12;
+    return `${hour}:${String(minute).padStart(2, '0')} ${hourRaw >= 12 ? 'PM' : 'AM'}`;
+  }
+  function durationLabel(minutes) {
+    const value = Number(minutes) || 60;
+    if (value < 60) return `${value} min`;
+    const hours = Math.floor(value / 60);
+    const remainder = value % 60;
+    return remainder ? `${hours} hr ${remainder} min` : `${hours} hr`;
+  }
+  function habitFor(date) {
+    if (!state.habits[date]) state.habits[date] = { water: 0, sleep: '', walk: 0, workout: false, focus: '', focusDone: false, notes: '' };
+    const habit = state.habits[date];
+    habit.water = bounded(positive(habit.water, 0), 0, 99);
+    habit.sleep = habit.sleep === '' || habit.sleep == null ? '' : bounded(positive(habit.sleep, 0), 0, 24);
+    habit.walk = bounded(positive(habit.walk, 0), 0, 1440);
+    habit.workout = Boolean(habit.workout);
+    habit.focus = String(habit.focus || '');
+    habit.focusDone = Boolean(habit.focusDone);
+    habit.notes = String(habit.notes || '');
+    return habit;
+  }
+  function isSchoolDate(dateString) {
+    const date = dateFromISO(dateString);
+    return dateString >= SCHOOL_START && state.school.days.includes(date.getDay());
+  }
+  function hasSchoolTemplate() {
+    if (!state.school.start || !state.school.end) return false;
+    return state.school.end > state.school.start;
+  }
+  function schoolEventFor(dateString) {
+    if (!hasSchoolTemplate() || !isSchoolDate(dateString) || state.schoolOff[dateString]) return null;
+    const start = Number(state.school.start.slice(0, 2)) * 60 + Number(state.school.start.slice(3, 5));
+    const end = Number(state.school.end.slice(0, 2)) * 60 + Number(state.school.end.slice(3, 5));
+    return { id: `school-${dateString}`, title: 'School', time: state.school.start, duration: end - start, category: 'school', isSchoolTemplate: true };
+  }
+  function dayEvents(dateString) {
+    const events = [...(Array.isArray(state.events[dateString]) ? state.events[dateString] : [])];
+    const school = schoolEventFor(dateString);
+    if (school) events.push(school);
+    return events.sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
+  }
+  function schoolMinutes(start, end) {
+    if (!start || !end || end <= start) return 0;
+    return Number(end.slice(0, 2)) * 60 + Number(end.slice(3, 5)) - Number(start.slice(0, 2)) * 60 - Number(start.slice(3, 5));
+  }
+  function goalPeriodKey(goal, dateString = state.selectedDate) {
+    if (goal.period === 'year') return '2027';
+    if (goal.period === 'month') return dateString.slice(0, 7);
+    const date = dateFromISO(dateString);
+    const monday = new Date(date);
+    monday.setDate(date.getDate() - mondayFirstIndex(date.getDay()));
+    return isoDate(monday);
+  }
+  function goalPeriodLabel(goal, dateString = state.selectedDate) {
+    const key = goalPeriodKey(goal, dateString);
+    if (goal.period === 'year') return 'this year';
+    if (goal.period === 'month') return `in ${monthTitle(key)}`;
+    const monday = dateFromISO(key);
+    const sunday = new Date(monday);
+    sunday.setDate(sunday.getDate() + 6);
+    return `week of ${monday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+  }
+  function calculateScore(habit) {
+    let score = 0;
+    if (habit.focusDone) score += 25;
+    if (Number(habit.water) >= Number(state.targets.water)) score += 20;
+    if (Number(habit.sleep) >= Number(state.targets.sleep)) score += 20;
+    if (Number(habit.walk) >= Number(state.targets.walk)) score += 15;
+    if (habit.workout) score += 20;
+    return score;
+  }
+
+  function showToast(message) {
+    const toast = byId('toast');
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.add('visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('visible'), 2600);
+  }
+
+  function setView(view) {
+    if (!['day', 'calendar', 'goals', 'driving'].includes(view)) return;
+    currentView = view;
+    document.querySelectorAll('.view-panel').forEach((panel) => { panel.hidden = panel.id !== `view-${view}`; });
+    document.querySelectorAll('.nav-link').forEach((button) => button.classList.toggle('active', button.dataset.view === view));
+    renderAll();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function setSelectedDate(value) {
+    if (!isValidDate(value)) return;
+    state.selectedDate = value;
+    state.month = value.slice(0, 7);
+    if (byId('driveDate')) byId('driveDate').value = value;
+    saveState();
+    renderAll();
+  }
+
+  function renderDay() {
+    const date = state.selectedDate;
+    const dateObj = dateFromISO(date);
+    const habit = habitFor(date);
+    byId('selectedDateLabel').textContent = formatLongDate(date);
+    byId('previousDay').disabled = date === '2027-01-01';
+    byId('nextDay').disabled = date === '2027-12-31';
+    byId('focusInput').value = habit.focus;
+    byId('focusDone').checked = habit.focusDone;
+    byId('notesInput').value = habit.notes;
+    byId('sleepInput').value = habit.sleep;
+    byId('walkInput').value = habit.walk || '';
+    byId('workoutDone').checked = habit.workout;
+    byId('waterSummary').textContent = `${habit.water} / ${state.targets.water} cups`;
+    byId('walkSummary').textContent = `${habit.walk} / ${state.targets.walk} min`;
+    byId('waterProgress').style.width = `${Math.min(100, (habit.water / state.targets.water) * 100)}%`;
+    byId('sleepProgress').style.width = `${Math.min(100, (Number(habit.sleep || 0) / state.targets.sleep) * 100)}%`;
+    byId('walkProgress').style.width = `${Math.min(100, (habit.walk / state.targets.walk) * 100)}%`;
+    const score = calculateScore(habit);
+    byId('scoreValue').textContent = score;
+    byId('scoreRing').setAttribute('aria-label', `Daily score ${score} out of 100`);
+    byId('scoreLabel').textContent = score === 0 ? 'A fresh start' : score >= 80 ? 'Look at you go' : score >= 40 ? 'Steady progress' : 'One step at a time';
+    renderTasks(date);
+    renderEvents(date);
+    byId('scheduleDateCaption').textContent = date === SCHOOL_START ? 'First day of school' : formatShortDate(date);
+    const schoolVisible = hasSchoolTemplate() && isSchoolDate(date);
+    byId('schoolOffWrap').hidden = !schoolVisible;
+    byId('schoolOff').checked = Boolean(state.schoolOff[date]);
+    renderMiniCalendar();
+    renderSideDrivingStats();
+  }
+
+  function renderTasks(date) {
+    const tasks = Array.isArray(state.tasks[date]) ? state.tasks[date] : [];
+    const completed = tasks.filter((task) => task.done).length;
+    byId('taskCount').textContent = `${completed} / ${tasks.length}`;
+    byId('taskEmpty').hidden = tasks.length > 0;
+    byId('taskList').innerHTML = tasks.map((task) => `
+      <li class="task-row ${task.done ? 'is-done' : ''}" data-id="${escapeHtml(task.id)}">
+        <button type="button" class="task-toggle ${task.done ? 'done' : ''}" data-task-action="toggle" aria-label="${task.done ? 'Mark incomplete' : 'Mark complete'}">${task.done ? '✓' : ''}</button>
+        <span class="task-text">${escapeHtml(task.text)}</span>
+        <button type="button" class="delete-button" data-task-action="delete" aria-label="Delete task">×</button>
+      </li>`).join('');
+  }
+
+  function renderEvents(date) {
+    const events = dayEvents(date);
+    byId('eventEmpty').hidden = events.length > 0;
+    byId('eventList').innerHTML = events.map((event) => `
+      <li class="event-row" data-id="${escapeHtml(event.id)}">
+        <span class="event-time">${escapeHtml(timeLabel(event.time))}</span>
+        <span class="event-color ${escapeHtml(event.category || 'personal')}"></span>
+        <span class="event-details"><strong>${escapeHtml(event.title)}</strong><small>${escapeHtml(CATEGORY_NAMES[event.category] || 'Personal')}${event.isSchoolTemplate ? ' · weekday template' : ''}</small></span>
+        <span class="event-duration">${escapeHtml(durationLabel(event.duration))}</span>
+        ${event.isSchoolTemplate ? '<span></span>' : '<button type="button" class="delete-button" data-event-action="delete" aria-label="Remove scheduled item">×</button>'}
+      </li>`).join('');
+  }
+
+  function calendarHasItems(dateString) {
+    return (Array.isArray(state.events[dateString]) && state.events[dateString].length > 0) || Boolean(schoolEventFor(dateString));
+  }
+
+  function renderMiniCalendar() {
+    const month = state.month;
+    byId('miniMonthTitle').textContent = monthTitle(month);
+    const { year, monthIndex } = monthBounds(month);
+    const first = new Date(year, monthIndex, 1, 12);
+    const leading = mondayFirstIndex(first.getDay());
+    let markup = '';
+    for (let index = 0; index < 42; index += 1) {
+      const dayNumber = index - leading + 1;
+      const date = new Date(year, monthIndex, dayNumber, 12);
+      const dateString = isoDate(date);
+      const inMonth = date.getMonth() === monthIndex;
+      const canSelect = dateInYear(date);
+      const isSelected = dateString === state.selectedDate;
+      const hasEvent = canSelect && calendarHasItems(dateString);
+      const classes = ['mini-day', !inMonth ? 'outside' : '', isSelected ? 'selected' : '', hasEvent ? 'has-event' : ''].filter(Boolean).join(' ');
+      markup += `<button type="button" class="${classes}" data-date="${dateString}" ${canSelect ? '' : 'disabled'} aria-label="${date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}${isSelected ? ', selected' : ''}">${date.getDate()}</button>`;
+    }
+    byId('miniCalendarGrid').innerHTML = markup;
+    byId('miniPrevMonth').disabled = month === '2027-01';
+    byId('miniNextMonth').disabled = month === '2027-12';
+  }
+
+  function renderFullCalendar() {
+    const month = state.month;
+    byId('calendarMonthTitle').textContent = monthTitle(month);
+    const { year, monthIndex } = monthBounds(month);
+    const first = new Date(year, monthIndex, 1, 12);
+    const leading = mondayFirstIndex(first.getDay());
+    let markup = '';
+    for (let index = 0; index < 42; index += 1) {
+      const dayNumber = index - leading + 1;
+      const date = new Date(year, monthIndex, dayNumber, 12);
+      const dateString = isoDate(date);
+      const inMonth = date.getMonth() === monthIndex;
+      const canSelect = dateInYear(date);
+      const isSelected = dateString === state.selectedDate;
+      const isSchoolStart = dateString === SCHOOL_START;
+      const schoolEvent = schoolEventFor(dateString);
+      const userEvents = Array.isArray(state.events[dateString]) ? state.events[dateString] : [];
+      const allEvents = [...(schoolEvent ? [schoolEvent] : []), ...userEvents];
+      const classes = ['calendar-cell', !inMonth ? 'outside' : '', !canSelect ? 'outside' : '', isSelected ? 'selected' : '', isSchoolStart ? 'school-start' : ''].filter(Boolean).join(' ');
+      const dots = `${schoolEvent ? '<i class="school-mark" title="School"></i>' : ''}${userEvents.length ? '<i title="Planned item"></i>' : ''}`;
+      const preview = allEvents.slice(0, 1).map((event) => `<span class="cell-event-preview ${event.category === 'school' ? '' : 'user-event'}">${escapeHtml(event.time ? `${timeLabel(event.time)} ` : '')}${escapeHtml(event.title)}</span>`).join('');
+      markup += `<button type="button" class="${classes}" data-date="${dateString}" ${canSelect ? '' : 'disabled'} aria-label="${date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}${isSelected ? ', selected' : ''}"><span class="cell-day">${date.getDate()}</span><span class="cell-dots">${dots}</span>${preview}</button>`;
+    }
+    byId('fullCalendarGrid').innerHTML = markup;
+    byId('calendarPrevMonth').disabled = month === '2027-01';
+    byId('calendarNextMonth').disabled = month === '2027-12';
+    byId('schoolStart').value = state.school.start || '';
+    byId('schoolEnd').value = state.school.end || '';
+    document.querySelectorAll('.weekday-picks input').forEach((input) => { input.checked = state.school.days.includes(Number(input.value)); });
+    const schoolStatus = byId('schoolSaveStatus');
+    if (!state.school.start && !state.school.end) schoolStatus.textContent = 'The template is optional and editable.';
+    else if (!hasSchoolTemplate()) schoolStatus.textContent = 'Add a valid start and end time to show school blocks.';
+    else schoolStatus.textContent = `School blocks begin ${formatShortDate(SCHOOL_START)} on selected weekdays.`;
+  }
+
+  function renderGoals() {
+    byId('goalCount').textContent = `${state.goals.length} ${state.goals.length === 1 ? 'goal' : 'goals'}`;
+    byId('goalEmpty').hidden = state.goals.length > 0;
+    byId('goalList').innerHTML = state.goals.map((goal) => {
+      const key = goalPeriodKey(goal);
+      const progress = positive(goal.progressByPeriod && goal.progressByPeriod[key], 0);
+      const percent = Math.min(100, Math.round((progress / goal.target) * 100));
+      const periodCopy = goal.period === 'week' ? 'Each week' : goal.period === 'month' ? 'Each month' : 'For the year';
+      return `<article class="goal-item" data-id="${escapeHtml(goal.id)}">
+        <div class="goal-item-top"><div class="goal-name-wrap"><h3>${escapeHtml(goal.name)}</h3><span class="goal-meta">${escapeHtml(periodCopy)} · ${escapeHtml(goalPeriodLabel(goal))}</span></div><span class="goal-progress-value">${progress} / ${goal.target} ${escapeHtml(goal.unit)}</span></div>
+        <div class="goal-progress-track"><span style="width:${percent}%"></span></div>
+        <div class="goal-item-actions"><span class="goal-meta">${percent >= 100 ? 'Target reached — well done.' : `${percent}% of this target`}</span><span class="goal-action-group"><button type="button" class="goal-progress-button" data-goal-action="minus" aria-label="Reduce goal progress">−</button><button type="button" class="goal-progress-button" data-goal-action="plus" aria-label="Add goal progress">+</button><button type="button" class="delete-button goal-delete" data-goal-action="delete" aria-label="Delete goal">×</button></span></div>
+      </article>`;
+    }).join('');
+    byId('waterTargetInput').value = state.targets.water;
+    byId('sleepTargetInput').value = state.targets.sleep;
+    byId('walkTargetInput').value = state.targets.walk;
+  }
+
+  function renderCarryovers() {
+    const items = Array.isArray(state.carryovers) ? state.carryovers : [];
+    const toReview = items.filter((item) => item.status === 'review').length;
+    byId('carryoverCount').textContent = `${toReview} to review`;
+    byId('carryoverEmpty').hidden = items.length > 0;
+    byId('carryoverList').innerHTML = items.map((item) => {
+      const statusLabel = item.status === 'carried' ? 'Added to 2027 goals' : item.status === 'set-aside' ? 'Set aside' : 'Still deciding';
+      let actions = '';
+      if (item.status === 'review') {
+        actions = `<button type="button" class="button button-dark carryover-action" data-carry-action="carry">Carry into 2027 goals</button><button type="button" class="button button-quiet carryover-action" data-carry-action="set-aside">Set aside</button>`;
+      } else if (item.status === 'carried') {
+        actions = `<button type="button" class="button button-quiet carryover-action" data-carry-action="undo">Undo carry-forward</button>`;
+      } else {
+        actions = `<button type="button" class="button button-quiet carryover-action" data-carry-action="restore">Bring back to review</button>`;
+      }
+      return `<article class="carryover-item status-${escapeHtml(item.status)}" data-id="${escapeHtml(item.id)}">
+        <div class="carryover-item-copy"><strong>${escapeHtml(item.title)}</strong><span class="carryover-status">${escapeHtml(statusLabel)}</span></div>
+        <div class="carryover-actions">${actions}<button type="button" class="delete-button carryover-delete" data-carry-action="delete" aria-label="Remove carry-over">×</button></div>
+      </article>`;
+    }).join('');
+  }
+
+  function sumDriving() {
+    return state.drives.reduce((totals, drive) => {
+      totals.day += positive(drive.day, 0);
+      totals.night += positive(drive.night, 0);
+      return totals;
+    }, { day: 0, night: 0 });
+  }
+
+  function renderSideDrivingStats() {
+    const totals = sumDriving();
+    byId('sideDrivingTotal').textContent = formatHours(totals.day + totals.night);
+    byId('sideDayHours').textContent = formatHours(totals.day);
+    byId('sideNightHours').textContent = formatHours(totals.night);
+  }
+
+  function formatHours(value) { return Number(value || 0).toFixed(2).replace(/\.00$/, ''); }
+
+  function renderDriving() {
+    const totals = sumDriving();
+    byId('driveTotalLarge').textContent = formatHours(totals.day + totals.night);
+    byId('driveDayLarge').textContent = formatHours(totals.day);
+    byId('driveNightLarge').textContent = formatHours(totals.night);
+    byId('driveCount').textContent = `${state.drives.length} ${state.drives.length === 1 ? 'session' : 'sessions'}`;
+    byId('driveEmpty').hidden = state.drives.length > 0;
+    const drives = [...state.drives].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    byId('driveLogList').innerHTML = drives.map((drive) => `
+      <article class="drive-log-item" data-id="${escapeHtml(drive.id)}">
+        <span class="drive-date">${escapeHtml(formatShortDate(drive.date))}${drive.note ? `<small>${escapeHtml(drive.note)}</small>` : ''}</span>
+        <span class="drive-hours"><strong>${formatHours(drive.day)}h</strong><small>day</small></span>
+        <span class="drive-hours night"><strong>${formatHours(drive.night)}h</strong><small>night</small></span>
+        <button type="button" class="delete-button" data-drive-action="delete" aria-label="Delete driving session">×</button>
+      </article>`).join('');
+    byId('driveDate').value = state.selectedDate;
+  }
+
+  function renderAll() {
+    renderDay();
+    renderFullCalendar();
+    renderGoals();
+    renderCarryovers();
+    renderDriving();
+  }
+
+  function updateHabitInput(field, value) {
+    const habit = habitFor(state.selectedDate);
+    habit[field] = value;
+    saveState();
+    renderDay();
+  }
+
+  function addMonths(month, delta) {
+    const [year, monthNum] = month.split('-').map(Number);
+    const newDate = new Date(year, monthNum - 1 + delta, 1, 12);
+    if (newDate.getFullYear() !== YEAR) return month;
+    return `${YEAR}-${String(newDate.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  function addDaysToSelected(delta) {
+    const next = dateFromISO(state.selectedDate);
+    next.setDate(next.getDate() + delta);
+    const clamped = clampDate(next);
+    setSelectedDate(isoDate(clamped));
+  }
+
+  function downloadFile(filename, content, type) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportBackup() {
+    downloadFile('daybook-2027-backup.json', JSON.stringify({ app: 'Daybook 2027', exportedAt: new Date().toISOString(), data: state }, null, 2), 'application/json');
+    showToast('Planner backup downloaded.');
+  }
+
+  function icsEscape(value) {
+    return String(value).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+  }
+  function icsDateTime(dateString, time) {
+    return `${dateString.replace(/-/g, '')}T${String(time || '09:00').replace(':', '')}00`;
+  }
+  function exportMonthCalendar() {
+    const month = state.month;
+    const { year, monthIndex, days } = monthBounds(month);
+    const items = [];
+    for (let day = 1; day <= days; day += 1) {
+      const date = `${YEAR}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      dayEvents(date).forEach((event) => {
+        if (!event.time) return;
+        const startMinutes = Number(event.time.slice(0, 2)) * 60 + Number(event.time.slice(3, 5));
+        const duration = Math.max(5, Number(event.duration) || 60);
+        const endMinutes = startMinutes + duration;
+        const endDate = new Date(YEAR, monthIndex, day, 12);
+        endDate.setDate(endDate.getDate() + Math.floor(endMinutes / 1440));
+        const endClock = endMinutes % 1440;
+        const endTime = `${String(Math.floor(endClock / 60)).padStart(2, '0')}:${String(endClock % 60).padStart(2, '0')}`;
+        items.push({ event, date, endDate: isoDate(endDate), endTime });
+      });
+    }
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Daybook//2027 Planner//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+    items.forEach(({ event, date, endDate, endTime }) => {
+      lines.push('BEGIN:VEVENT');
+      lines.push(`UID:${event.id}-${date}@daybook2027.local`);
+      lines.push(`DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`);
+      lines.push(`DTSTART:${icsDateTime(date, event.time)}`);
+      lines.push(`DTEND:${icsDateTime(endDate, endTime)}`);
+      lines.push(`SUMMARY:${icsEscape(event.title)}`);
+      lines.push(`CATEGORIES:${icsEscape(CATEGORY_NAMES[event.category] || 'Personal')}`);
+      lines.push('END:VEVENT');
+    });
+    lines.push('END:VCALENDAR');
+    downloadFile(`daybook-${month}.ics`, `${lines.join('\r\n')}\r\n`, 'text/calendar;charset=utf-8');
+    showToast(items.length ? `Exported ${items.length} calendar ${items.length === 1 ? 'item' : 'items'}.` : 'No timed items in this month yet.');
+  }
+
+  function bindEvents() {
+    document.querySelectorAll('.nav-link').forEach((button) => button.addEventListener('click', () => setView(button.dataset.view)));
+    document.querySelectorAll('[data-go-view]').forEach((button) => button.addEventListener('click', () => setView(button.dataset.goView)));
+    byId('previousDay').addEventListener('click', () => addDaysToSelected(-1));
+    byId('nextDay').addEventListener('click', () => addDaysToSelected(1));
+    byId('miniPrevMonth').addEventListener('click', () => { state.month = addMonths(state.month, -1); saveState(); renderAll(); });
+    byId('miniNextMonth').addEventListener('click', () => { state.month = addMonths(state.month, 1); saveState(); renderAll(); });
+    byId('calendarPrevMonth').addEventListener('click', () => { state.month = addMonths(state.month, -1); saveState(); renderAll(); });
+    byId('calendarNextMonth').addEventListener('click', () => { state.month = addMonths(state.month, 1); saveState(); renderAll(); });
+    byId('openFullCalendar').addEventListener('click', () => { state.month = state.selectedDate.slice(0, 7); saveState(); setView('calendar'); });
+    byId('exportICS').addEventListener('click', exportMonthCalendar);
+    byId('exportBackup').addEventListener('click', exportBackup);
+    byId('importBackupButton').addEventListener('click', () => byId('importBackupInput').click());
+    byId('importBackupInput').addEventListener('change', async (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const imported = JSON.parse(await file.text());
+        const data = imported.data || imported;
+        if (!data || typeof data !== 'object' || !Array.isArray(data.goals) || !Array.isArray(data.drives)) throw new Error('This file does not look like a Daybook backup.');
+        if (!window.confirm('Import this backup and replace the planner data saved in this browser?')) return;
+        state = normalizeState(data);
+        saveState();
+        if (byId('driveDate')) byId('driveDate').value = state.selectedDate;
+        renderAll();
+        showToast('Planner backup imported.');
+      } catch (error) {
+        showToast(error.message || 'That backup file could not be read.');
+      } finally {
+        event.target.value = '';
+      }
+    });
+
+    byId('focusInput').addEventListener('input', (event) => { habitFor(state.selectedDate).focus = event.target.value; saveState(); });
+    byId('focusDone').addEventListener('change', (event) => updateHabitInput('focusDone', event.target.checked));
+    byId('notesInput').addEventListener('input', (event) => { habitFor(state.selectedDate).notes = event.target.value; saveState(); byId('notesSaved').textContent = 'Saved'; });
+    byId('sleepInput').addEventListener('input', (event) => {
+      const value = event.target.value;
+      habitFor(state.selectedDate).sleep = value === '' ? '' : bounded(Number(value) || 0, 0, 24);
+      saveState();
+      renderDay();
+      byId('sleepInput').focus();
+    });
+    byId('walkInput').addEventListener('input', (event) => {
+      const value = event.target.value;
+      habitFor(state.selectedDate).walk = value === '' ? 0 : bounded(Number(value) || 0, 0, 1440);
+      saveState();
+      renderDay();
+      byId('walkInput').focus();
+    });
+    byId('workoutDone').addEventListener('change', (event) => updateHabitInput('workout', event.target.checked));
+    document.querySelectorAll('[data-water]').forEach((button) => button.addEventListener('click', () => {
+      const habit = habitFor(state.selectedDate);
+      habit.water = bounded(habit.water + (button.dataset.water === 'plus' ? 1 : -1), 0, 99);
+      saveState();
+      renderDay();
+    }));
+    byId('schoolOff').addEventListener('change', (event) => {
+      state.schoolOff[state.selectedDate] = event.target.checked;
+      saveState();
+      renderDay();
+      renderFullCalendar();
+    });
+
+    byId('taskForm').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const input = byId('taskInput');
+      const text = input.value.trim();
+      if (!text) return;
+      if (!Array.isArray(state.tasks[state.selectedDate])) state.tasks[state.selectedDate] = [];
+      state.tasks[state.selectedDate].push({ id: makeId(), text, done: false });
+      input.value = '';
+      saveState();
+      renderTasks(state.selectedDate);
+    });
+    byId('taskList').addEventListener('click', (event) => {
+      const actionButton = event.target.closest('[data-task-action]');
+      if (!actionButton) return;
+      const row = actionButton.closest('[data-id]');
+      const tasks = state.tasks[state.selectedDate] || [];
+      const task = tasks.find((item) => item.id === row.dataset.id);
+      if (!task) return;
+      if (actionButton.dataset.taskAction === 'toggle') task.done = !task.done;
+      else state.tasks[state.selectedDate] = tasks.filter((item) => item.id !== task.id);
+      saveState();
+      renderTasks(state.selectedDate);
+    });
+
+    byId('eventForm').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const title = byId('eventTitle').value.trim();
+      const time = byId('eventTime').value;
+      if (!title || !time) return;
+      if (!Array.isArray(state.events[state.selectedDate])) state.events[state.selectedDate] = [];
+      state.events[state.selectedDate].push({
+        id: makeId(), title, time,
+        duration: bounded(Number(byId('eventDuration').value) || 60, 5, 1440),
+        category: byId('eventCategory').value
+      });
+      byId('eventForm').reset();
+      byId('eventDuration').value = 60;
+      saveState();
+      renderDay();
+      renderFullCalendar();
+    });
+    byId('eventList').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-event-action="delete"]');
+      if (!button) return;
+      const id = button.closest('[data-id]').dataset.id;
+      state.events[state.selectedDate] = (state.events[state.selectedDate] || []).filter((item) => item.id !== id);
+      saveState();
+      renderDay();
+      renderFullCalendar();
+    });
+
+    byId('schoolForm').addEventListener('submit', (event) => {
+      event.preventDefault();
+      state.school.start = byId('schoolStart').value;
+      state.school.end = byId('schoolEnd').value;
+      state.school.days = Array.from(document.querySelectorAll('.weekday-picks input:checked')).map((input) => Number(input.value));
+      saveState();
+      renderDay();
+      renderFullCalendar();
+      showToast(hasSchoolTemplate() ? 'School template saved.' : 'School settings saved. Add valid hours to show school blocks.');
+    });
+
+    byId('carryoverForm').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const title = byId('carryoverInput').value.trim();
+      if (!title) return;
+      state.carryovers.push({ id: makeId(), title, status: 'review', linkedGoalId: null });
+      byId('carryoverInput').value = '';
+      saveState();
+      renderCarryovers();
+    });
+    byId('carryoverList').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-carry-action]');
+      if (!button) return;
+      const card = button.closest('[data-id]');
+      const item = state.carryovers.find((entry) => entry.id === card.dataset.id);
+      if (!item) return;
+      const action = button.dataset.carryAction;
+      const linkedGoal = item.linkedGoalId ? state.goals.find((goal) => goal.id === item.linkedGoalId) : null;
+      if (action === 'carry') {
+        let goal = linkedGoal || state.goals.find((entry) => entry.sourceCarryOverId === item.id);
+        if (!goal) {
+          goal = { id: makeId(), name: item.title, target: 1, unit: 'milestone', period: 'year', progressByPeriod: {}, sourceCarryOverId: item.id };
+          state.goals.push(goal);
+        }
+        item.linkedGoalId = goal.id;
+        item.status = 'carried';
+        showToast('Added to your 2027 goals.');
+      } else if (action === 'set-aside') {
+        item.status = 'set-aside';
+      } else if (action === 'restore') {
+        item.status = 'review';
+      } else if (action === 'undo') {
+        if (linkedGoal && !window.confirm('Undo this carry-forward and remove its linked 2027 goal and progress?')) return;
+        if (linkedGoal) state.goals = state.goals.filter((goal) => goal.id !== linkedGoal.id);
+        item.linkedGoalId = null;
+        item.status = 'review';
+      } else if (action === 'delete') {
+        const message = linkedGoal
+          ? 'Remove this carry-over and its linked 2027 goal and progress?'
+          : 'Remove this carry-over from the review list?';
+        if (!window.confirm(message)) return;
+        if (linkedGoal) state.goals = state.goals.filter((goal) => goal.id !== linkedGoal.id);
+        state.carryovers = state.carryovers.filter((entry) => entry.id !== item.id);
+      }
+      saveState();
+      renderCarryovers();
+      renderGoals();
+    });
+
+    byId('goalForm').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const name = byId('goalName').value.trim();
+      const unit = byId('goalUnit').value.trim();
+      if (!name || !unit) return;
+      state.goals.push({ id: makeId(), name, target: bounded(Number(byId('goalTarget').value) || 1, 1, 999), unit, period: byId('goalPeriod').value, progressByPeriod: {} });
+      byId('goalForm').reset();
+      byId('goalTarget').value = 3;
+      byId('goalUnit').value = 'sessions';
+      saveState();
+      renderGoals();
+    });
+    byId('goalList').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-goal-action]');
+      if (!button) return;
+      const card = button.closest('[data-id]');
+      const goal = state.goals.find((item) => item.id === card.dataset.id);
+      if (!goal) return;
+      if (button.dataset.goalAction === 'delete') {
+        if (!window.confirm(`Delete “${goal.name}” and its progress history?`)) return;
+        const carryover = goal.sourceCarryOverId ? state.carryovers.find((item) => item.id === goal.sourceCarryOverId) : null;
+        if (carryover) {
+          carryover.status = 'review';
+          carryover.linkedGoalId = null;
+        }
+        state.goals = state.goals.filter((item) => item.id !== goal.id);
+      } else {
+        const key = goalPeriodKey(goal);
+        if (!goal.progressByPeriod) goal.progressByPeriod = {};
+        const current = positive(goal.progressByPeriod[key], 0);
+        goal.progressByPeriod[key] = Math.max(0, current + (button.dataset.goalAction === 'plus' ? 1 : -1));
+      }
+      saveState();
+      renderGoals();
+    });
+    [['waterTargetInput', 'water', 1, 30], ['sleepTargetInput', 'sleep', 1, 24], ['walkTargetInput', 'walk', 1, 180]].forEach(([id, key, min, max]) => {
+      byId(id).addEventListener('change', (event) => {
+        state.targets[key] = bounded(Number(event.target.value) || (key === 'water' ? 8 : key === 'sleep' ? 8 : 20), min, max);
+        event.target.value = state.targets[key];
+        saveState();
+        renderDay();
+      });
+    });
+
+    byId('driveForm').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const date = byId('driveDate').value;
+      const day = bounded(Number(byId('driveDayInput').value) || 0, 0, 24);
+      const night = bounded(Number(byId('driveNightInput').value) || 0, 0, 24);
+      if (!isValidDate(date) || day + night <= 0) {
+        showToast('Choose a 2027 date and enter at least some practice time.');
+        return;
+      }
+      state.drives.push({ id: makeId(), date, day, night, note: byId('driveNote').value.trim(), createdAt: new Date().toISOString() });
+      byId('driveDayInput').value = '0';
+      byId('driveNightInput').value = '0';
+      byId('driveNote').value = '';
+      saveState();
+      renderDriving();
+      renderSideDrivingStats();
+      showToast('Driving session saved.');
+    });
+    byId('driveLogList').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-drive-action="delete"]');
+      if (!button) return;
+      const id = button.closest('[data-id]').dataset.id;
+      state.drives = state.drives.filter((drive) => drive.id !== id);
+      saveState();
+      renderDriving();
+      renderSideDrivingStats();
+    });
+    byId('miniCalendarGrid').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-date]');
+      if (button && !button.disabled) setSelectedDate(button.dataset.date);
+    });
+    byId('fullCalendarGrid').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-date]');
+      if (button && !button.disabled) {
+        setSelectedDate(button.dataset.date);
+        setView('day');
+      }
+    });
+    byId('resetThisYear').addEventListener('click', () => {
+      if (!window.confirm('Reset all Daybook planner data saved in this browser? Export a backup first if you may need it later.')) return;
+      state = defaults();
+      saveState();
+      setView('day');
+      showToast('Planner reset. Your 2027 plan is fresh.');
+    });
+  }
+
+  bindEvents();
+  renderAll();
+})();
