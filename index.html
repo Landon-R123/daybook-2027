@@ -1,375 +1,1151 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b0c10">
-  <title>Daybook — Personal dashboard</title>
-  <link rel="stylesheet" href="styles.css">
-  <script src="app.js" defer></script>
-</head>
-<body>
-  <div class="app-shell">
-    <header class="topbar">
-      <a class="brand" href="#day" aria-label="2027 Daybook home">
-        <span class="brand-mark" aria-hidden="true">d.</span>
-        <span class="brand-copy"><strong>daybook</strong><small>your 2027, your pace</small></span>
-      </a>
-      <div class="topbar-actions">
-        <span class="local-badge"><span class="local-dot"></span> Saved on this device</span>
-        <button class="button button-quiet" id="exportBackup" type="button">Export backup</button>
-        <button class="button button-quiet phone-backup-button" id="phoneBackup" type="button"><span aria-hidden="true">↓</span> Save to phone</button>
-        <button class="icon-button" id="importBackupButton" type="button" aria-label="Import planner backup" title="Import planner backup">↥</button>
-        <input id="importBackupInput" type="file" accept="application/json,.json" hidden>
-      </div>
-    </header>
-
-    <div class="app-frame">
-      <aside class="sidebar">
-        <div class="year-label"><span>YOUR PLANNER</span><strong>2027</strong></div>
-        <nav class="main-nav" aria-label="Planner pages">
-          <button class="nav-link active" type="button" data-view="dashboard"><span class="nav-icon">⌂</span><span>Overview</span><span class="nav-arrow">›</span></button>
-          <button class="nav-link" type="button" data-view="day"><span class="nav-icon">◷</span><span>Planner</span><span class="nav-arrow">›</span></button>
-          <button class="nav-link" type="button" data-view="calendar"><span class="nav-icon">▦</span><span>Calendar</span><span class="nav-arrow">›</span></button>
-          <button class="nav-link" type="button" data-view="goals"><span class="nav-icon">◎</span><span>Goals & habits</span><span class="nav-arrow">›</span></button>
-          <button class="nav-link" type="button" data-view="driving"><span class="nav-icon">↗</span><span>Driving log</span><span class="nav-arrow">›</span></button>
-          <button class="nav-link" type="button" data-view="home"><span class="nav-icon">◐</span><span>Home lights</span><span class="nav-arrow">›</span></button>
-        </nav>
-
-        <div class="sidebar-note">
-          <span class="note-spark" aria-hidden="true">✳</span>
-          <p>A little progress, repeated, adds up.</p>
-          <small>Start with today. Adjust as life changes.</small>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b0c10" />
+    <title>Daybook — Personal dashboard</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#day" aria-label="2027 Daybook home">
+          <span class="brand-mark" aria-hidden="true">d.</span>
+          <span class="brand-copy"><strong>daybook</strong><small>your 2027, your pace</small></span>
+        </a>
+        <div class="topbar-actions">
+          <span class="local-badge"><span class="local-dot"></span> Saved on this device</span>
+          <button class="button button-quiet" id="exportBackup" type="button">
+            Export backup
+          </button>
+          <button
+            class="button button-quiet phone-backup-button"
+            id="phoneBackup"
+            type="button">
+            <span aria-hidden="true">↓</span> Save to phone
+          </button>
+          <button
+            class="icon-button"
+            id="importBackupButton"
+            type="button"
+            aria-label="Import planner backup"
+            title="Import planner backup">
+            ↥
+          </button>
+          <input
+            id="importBackupInput"
+            type="file"
+            accept="application/json,.json"
+            hidden
+          />
         </div>
-        <div class="sidebar-footer"><span class="footer-dot"></span> Private to this browser</div>
-      </aside>
+      </header>
 
-      <main class="content-area">
-        <section class="view-panel dashboard-view" id="view-dashboard" aria-labelledby="page-title-dashboard">
-          <div class="page-heading dashboard-heading">
-            <div>
-              <p class="eyebrow">YOUR PERSONAL WORKSPACE · 2027</p>
-              <h1 id="page-title-dashboard">A clearer day starts here.</h1>
-              <p class="subheading">A quiet space to plan, track your goals, and notice the progress you make.</p>
-            </div>
-            <div class="dashboard-date-controls">
-              <button class="icon-button" type="button" id="dashboardPreviousDay" aria-label="Previous day">←</button>
-              <div class="dashboard-date-copy"><strong id="dashboardDateLabel"></strong><small>SELECTED DAY</small></div>
-              <button class="icon-button" type="button" id="dashboardNextDay" aria-label="Next day">→</button>
-              <button class="button button-dark" type="button" data-go-view="day">Open planner <span aria-hidden="true">↗</span></button>
-            </div>
+      <div class="app-frame">
+        <aside class="sidebar">
+          <div class="year-label">
+            <span>YOUR PLANNER</span><strong>2027</strong>
           </div>
+          <nav class="main-nav" aria-label="Planner pages">
+            <button class="nav-link active" type="button" data-view="dashboard">
+              <span class="nav-icon">⌂</span><span>Overview</span><span class="nav-arrow">›</span>
+            </button>
+            <button class="nav-link" type="button" data-view="day">
+              <span class="nav-icon">◷</span><span>Planner</span><span class="nav-arrow">›</span>
+            </button>
+            <button class="nav-link" type="button" data-view="calendar">
+              <span class="nav-icon">▦</span><span>Calendar</span><span class="nav-arrow">›</span>
+            </button>
+            <button class="nav-link" type="button" data-view="goals">
+              <span class="nav-icon">◎</span><span>Goals & habits</span><span class="nav-arrow">›</span>
+            </button>
+            <button class="nav-link" type="button" data-view="driving">
+              <span class="nav-icon">↗</span><span>Driving log</span><span class="nav-arrow">›</span>
+            </button>
+            <button class="nav-link" type="button" data-view="home">
+              <span class="nav-icon">◐</span><span>Home lights</span><span class="nav-arrow">›</span>
+            </button>
+          </nav>
 
-          <div class="dashboard-overview-grid">
-            <div class="dashboard-main-column">
-              <section class="dashboard-feature panel-card" aria-labelledby="pulseTitle">
-                <div class="dashboard-feature-copy">
-                  <p class="section-kicker">YOUR WEEK, AT YOUR PACE</p>
-                  <h2 id="pulseTitle">Small steps make a rhythm.</h2>
-                  <p>Check in, make a plan, and let the week take shape one day at a time.</p>
-                  <div class="pulse-key"><span><i class="pulse-key-dot"></i>Daily check-in score</span><strong id="dashboardWeekCaption">This week</strong></div>
-                </div>
-                <div class="pulse-visual" id="dashboardPulseGrid" aria-label="Daily check-in scores for this week"></div>
-                <div class="feature-glow" aria-hidden="true"></div>
-              </section>
+          <div class="sidebar-note">
+            <span class="note-spark" aria-hidden="true">✳</span>
+            <p>A little progress, repeated, adds up.</p>
+            <small>Start with today. Adjust as life changes.</small>
+          </div>
+          <div class="sidebar-footer">
+            <span class="footer-dot"></span> Private to this browser
+          </div>
+        </aside>
 
-              <div class="dashboard-stat-grid">
-                <article class="dashboard-stat-card"><span class="stat-icon lavender">✓</span><div><small>TASKS DONE</small><strong id="dashTaskSummary">0 / 0</strong><span>for this day</span></div><span class="stat-accent">01</span></article>
-                <article class="dashboard-stat-card"><span class="stat-icon cyan">▦</span><div><small>ON THE CALENDAR</small><strong id="dashEventSummary">0</strong><span>planned blocks</span></div><span class="stat-accent">02</span></article>
-                <article class="dashboard-stat-card"><span class="stat-icon amber">↗</span><div><small>DRIVING PRACTICE</small><strong><span id="dashDrivingSummary">0</span><em> hrs</em></strong><span>logged so far</span></div><span class="stat-accent">03</span></article>
+        <main class="content-area">
+          <!-- Overview -->
+          <section
+            class="view-panel dashboard-view"
+            id="view-dashboard"
+            aria-labelledby="page-title-dashboard">
+            <div class="page-heading dashboard-heading">
+              <div>
+                <p class="eyebrow">YOUR PERSONAL WORKSPACE · 2027</p>
+                <h1 id="page-title-dashboard">A clearer day starts here.</h1>
+                <p class="subheading">
+                  A quiet space to plan, track your goals, and notice the
+                  progress you make.
+                </p>
               </div>
-
-              <div class="dashboard-content-grid">
-                <section class="panel-card dashboard-plan-card" aria-labelledby="dashboardPlanTitle">
-                  <div class="section-heading"><div><p class="section-kicker">TODAY, WITHOUT THE PRESSURE</p><h2 id="dashboardPlanTitle">Your day</h2></div><button class="text-button" type="button" data-go-view="day">Open planner <span aria-hidden="true">→</span></button></div>
-                  <div class="dashboard-focus-block"><span class="focus-orb" aria-hidden="true">✦</span><div><small>MAIN FOCUS</small><strong id="dashboardFocusText">Choose one thing to focus on.</strong><span id="dashboardFocusStatus">A small next step is enough.</span></div></div>
-                  <div class="dashboard-agenda"><div class="dashboard-subheading"><strong>Schedule</strong><span id="dashboardAgendaCount">0 items</span></div><div id="dashboardAgendaList" class="dashboard-agenda-list"></div><p class="empty-copy" id="dashboardAgendaEmpty">Nothing planned yet. You can add a block whenever you're ready.</p></div>
-                </section>
-                <section class="panel-card dashboard-goals-card" aria-labelledby="dashboardGoalsTitle">
-                  <div class="section-heading"><div><p class="section-kicker">THE BIG PICTURE</p><h2 id="dashboardGoalsTitle">Goals in motion</h2></div><button class="text-button" type="button" data-go-view="goals">All goals <span aria-hidden="true">→</span></button></div>
-                  <div id="dashboardGoalsPreview" class="dashboard-goals-preview"></div>
-                  <p class="empty-copy" id="dashboardGoalsEmpty">Your next goal can start with one small action.</p>
-                </section>
+              <div class="dashboard-date-controls">
+                <button
+                  class="icon-button"
+                  type="button"
+                  id="dashboardPreviousDay"
+                  aria-label="Previous day">
+                  ←
+                </button>
+                <div class="dashboard-date-copy">
+                  <strong id="dashboardDateLabel"></strong><small>SELECTED DAY</small>
+                </div>
+                <button
+                  class="icon-button"
+                  type="button"
+                  id="dashboardNextDay"
+                  aria-label="Next day">
+                  →
+                </button>
+                <button
+                  class="button button-dark"
+                  type="button"
+                  data-go-view="day">
+                  Open planner <span aria-hidden="true">↗</span>
+                </button>
               </div>
-
-              <section class="panel-card dashboard-task-card" aria-labelledby="dashboardTasksTitle">
-                <div class="section-heading"><div><p class="section-kicker">KEEP IT DOABLE</p><h2 id="dashboardTasksTitle">Next up</h2></div><span class="count-pill" id="dashboardTaskCount">0 open</span></div>
-                <div id="dashboardTasksPreview" class="dashboard-tasks-preview"></div>
-                <p class="empty-copy" id="dashboardTasksEmpty">Your task list is clear. Add a small next step in your planner.</p>
-                <button class="text-button dashboard-tasks-link" type="button" data-go-view="day">Go to today's tasks <span aria-hidden="true">→</span></button>
-              </section>
             </div>
 
-            <aside class="dashboard-side-column">
-              <section class="panel-card dashboard-calendar-card" aria-labelledby="dashboardMonthTitle">
-                <div class="section-heading mini-heading"><div><p class="section-kicker">YOUR MONTH</p><h2 id="dashboardMonthTitle">January 2027</h2></div><div class="mini-month-actions"><button type="button" class="mini-arrow" id="dashboardPrevMonth" aria-label="Previous month">‹</button><button type="button" class="mini-arrow" id="dashboardNextMonth" aria-label="Next month">›</button></div></div>
-                <div class="mini-weekdays" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
-                <div class="mini-calendar-grid" id="dashboardCalendarGrid"></div>
-                <button type="button" class="text-button" id="dashboardOpenCalendar">Open full calendar <span aria-hidden="true">→</span></button>
-              </section>
-
-              <section class="dashboard-checkin-card panel-card">
-                <div class="section-heading"><div><p class="section-kicker">A QUICK CHECK-IN</p><h2>How you're showing up</h2></div><span class="checkin-spark">✧</span></div>
-                <div class="dashboard-checkin-row"><span class="checkin-mark water-mark">◌</span><span>Water</span><strong id="dashWaterCheck">0 / 8</strong></div>
-                <div class="dashboard-checkin-row"><span class="checkin-mark sleep-mark">☾</span><span>Sleep</span><strong id="dashSleepCheck">— hrs</strong></div>
-                <div class="dashboard-checkin-row"><span class="checkin-mark move-mark">↗</span><span>Movement</span><strong id="dashMoveCheck">0 min</strong></div>
-                <div class="dashboard-checkin-row"><span class="checkin-mark workout-mark">✳</span><span>Workout</span><strong id="dashWorkoutCheck">Not yet</strong></div>
-                <button type="button" class="text-button checkin-link" data-go-view="day">Update your check-in <span aria-hidden="true">→</span></button>
-              </section>
-
-              <section class="dashboard-note-card">
-                <span class="note-orbit" aria-hidden="true">✦</span>
-                <p>Progress isn't a straight line. This is your space to find your pace.</p>
-                <small>MADE FOR REAL LIFE</small>
-              </section>
-            </aside>
-          </div>
-        </section>
-
-        <section class="view-panel" id="view-day" aria-labelledby="page-title-day" hidden>
-          <div class="page-heading day-heading">
-            <div>
-              <p class="eyebrow">YOUR DAY, MADE YOURS</p>
-              <h1 id="page-title-day">Daily planner</h1>
-              <p class="subheading">Keep your focus gentle and your next step clear.</p>
-            </div>
-            <div class="date-stepper" aria-label="Choose a date">
-              <button class="icon-button" type="button" id="previousDay" aria-label="Previous day">←</button>
-              <button class="date-stepper-label" type="button" id="selectedDateLabel" aria-live="polite"></button>
-              <button class="icon-button" type="button" id="nextDay" aria-label="Next day">→</button>
-            </div>
-          </div>
-
-          <div class="day-layout">
-            <div class="day-main-column">
-              <article class="focus-card">
-                <div class="focus-card-top">
-                  <div><span class="section-kicker light-kicker">ONE THING FIRST</span><h2>Today's focus</h2></div>
-                  <div class="score-ring" id="scoreRing" title="Daily score from focus, water, sleep, movement, and workout check-ins" aria-label="Daily score"><span id="scoreValue">0</span><small>/100</small></div>
-                </div>
-                <label class="visually-hidden" for="focusInput">Today's main focus</label>
-                <input id="focusInput" class="focus-input" type="text" maxlength="120" placeholder="What would make today feel worthwhile?">
-                <label class="focus-check"><input id="focusDone" type="checkbox"><span class="checkmark"></span><span>I've made progress on this</span></label>
-                <div class="focus-card-bottom"><span>A daily snapshot of how your year is going — a guide, not a grade.</span><span id="scoreLabel">A fresh start</span></div>
-              </article>
-
-              <section class="panel-card task-card" aria-labelledby="tasksTitle">
-                <div class="section-heading"><div><p class="section-kicker">MAKE IT DOABLE</p><h2 id="tasksTitle">Today's to-dos</h2></div><span class="count-pill" id="taskCount">0 / 0</span></div>
-                <form id="taskForm" class="inline-add-form">
-                  <label class="visually-hidden" for="taskInput">Add a to-do</label>
-                  <input id="taskInput" type="text" maxlength="100" placeholder="Add a small next step…" required>
-                  <button class="button button-dark" type="submit">Add task <span aria-hidden="true">＋</span></button>
-                </form>
-                <ul class="task-list" id="taskList"></ul>
-                <p class="empty-copy" id="taskEmpty">No to-dos yet. Add one thing you can finish.</p>
-              </section>
-
-              <section class="panel-card routine-card" aria-labelledby="routineTitle">
-                <div class="section-heading"><div><p class="section-kicker">TAKE CARE OF YOURSELF</p><h2 id="routineTitle">Daily check-in</h2></div><span class="soft-caption">Edit targets in Goals & habits</span></div>
-                <div class="routine-grid">
-                  <article class="routine-tile water-tile">
-                    <div class="routine-icon water-icon" aria-hidden="true">◌</div>
-                    <div class="routine-label"><strong>Water</strong><span id="waterSummary">0 / 8 cups</span></div>
-                    <div class="stepper-control"><button type="button" class="tiny-step" data-water="minus" aria-label="Remove a cup">−</button><button type="button" class="tiny-step" data-water="plus" aria-label="Add a cup">+</button></div>
-                    <div class="progress-track"><span id="waterProgress"></span></div>
-                  </article>
-                  <article class="routine-tile sleep-tile">
-                    <div class="routine-icon sleep-icon" aria-hidden="true">☾</div>
-                    <div class="routine-label"><strong>Sleep</strong><span>hours last night</span></div>
-                    <label class="visually-hidden" for="sleepInput">Hours of sleep</label>
-                    <input class="number-input" id="sleepInput" type="number" min="0" max="24" step="0.5" placeholder="—">
-                    <div class="progress-track"><span id="sleepProgress"></span></div>
-                  </article>
-                  <article class="routine-tile walk-tile">
-                    <div class="routine-icon walk-icon" aria-hidden="true">↗</div>
-                    <div class="routine-label"><strong>Move</strong><span id="walkSummary">0 / 20 min</span></div>
-                    <label class="visually-hidden" for="walkInput">Minutes walked</label>
-                    <input class="number-input" id="walkInput" type="number" min="0" max="1440" step="5" placeholder="0">
-                    <div class="progress-track"><span id="walkProgress"></span></div>
-                  </article>
-                  <label class="routine-tile workout-tile" for="workoutDone">
-                    <span class="routine-icon workout-icon" aria-hidden="true">✳</span>
-                    <span class="routine-label"><strong>Workout</strong><span>Showed up for me</span></span>
-                    <input class="switch-input" id="workoutDone" type="checkbox"><span class="switch" aria-hidden="true"></span>
-                  </label>
-                </div>
-              </section>
-
-              <section class="panel-card schedule-card" aria-labelledby="scheduleTitle">
-                <div class="section-heading"><div><p class="section-kicker">GIVE YOUR TIME A SHAPE</p><h2 id="scheduleTitle">Schedule</h2></div><span class="soft-caption" id="scheduleDateCaption"></span></div>
-                <div class="school-off-wrap" id="schoolOffWrap" hidden><label class="school-off-label"><input type="checkbox" id="schoolOff"><span>School is off on this date</span></label></div>
-                <form id="eventForm" class="event-form">
-                  <div class="event-fields">
-                    <label class="field-label">What<input id="eventTitle" type="text" maxlength="80" placeholder="e.g. Workout, study session" required></label>
-                    <label class="field-label">Time<input id="eventTime" type="time" required></label>
-                    <label class="field-label">Minutes<input id="eventDuration" type="number" min="5" max="1440" step="5" value="60" required></label>
-                    <label class="field-label">Type<select id="eventCategory"><option value="personal">Personal</option><option value="school">School</option><option value="workout">Workout</option><option value="driving">Driving</option><option value="focus">Focus</option></select></label>
+            <div class="dashboard-overview-grid">
+              <div class="dashboard-main-column">
+                <section
+                  class="dashboard-feature panel-card"
+                  aria-labelledby="pulseTitle">
+                  <div class="dashboard-feature-copy">
+                    <p class="section-kicker">YOUR WEEK, AT YOUR PACE</p>
+                    <h2 id="pulseTitle">Small steps make a rhythm.</h2>
+                    <p>
+                      Check in, make a plan, and let the week take shape one day
+                      at a time.
+                    </p>
+                    <div class="pulse-key">
+                      <span><i class="pulse-key-dot"></i>Daily check-in score</span><strong id="dashboardWeekCaption">This week</strong>
+                    </div>
                   </div>
-                  <button class="button button-outline add-event-button" type="submit">Add to schedule <span aria-hidden="true">＋</span></button>
-                </form>
-                <ul class="event-list" id="eventList"></ul>
-                <p class="empty-copy" id="eventEmpty">Your schedule is open. Add a block when you're ready.</p>
-              </section>
+                  <div
+                    class="pulse-visual"
+                    id="dashboardPulseGrid"
+                    aria-label="Daily check-in scores for this week"></div>
+                  <div class="feature-glow" aria-hidden="true"></div>
+                </section>
 
-              <section class="panel-card notes-card" aria-labelledby="notesTitle">
-                <div class="section-heading"><div><p class="section-kicker">A PLACE TO LAND</p><h2 id="notesTitle">Notes & wins</h2></div><span class="saved-caption" id="notesSaved">Saved automatically</span></div>
-                <label class="visually-hidden" for="notesInput">Daily notes</label>
-                <textarea id="notesInput" rows="4" maxlength="2000" placeholder="What went well? What do you want to remember?"></textarea>
-              </section>
-            </div>
-
-            <aside class="day-side-column">
-              <section class="panel-card mini-calendar-card">
-                <div class="section-heading mini-heading"><div><p class="section-kicker">JUMP TO A DAY</p><h2 id="miniMonthTitle">January 2027</h2></div><div class="mini-month-actions"><button type="button" class="mini-arrow" id="miniPrevMonth" aria-label="Previous month">‹</button><button type="button" class="mini-arrow" id="miniNextMonth" aria-label="Next month">›</button></div></div>
-                <div class="mini-weekdays" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
-                <div class="mini-calendar-grid" id="miniCalendarGrid"></div>
-                <button type="button" class="text-button" id="openFullCalendar">Open full calendar <span aria-hidden="true">→</span></button>
-              </section>
-
-              <section class="side-highlight driving-highlight">
-                <div class="highlight-heading"><span class="highlight-icon">↗</span><span>DRIVING PRACTICE</span></div>
-                <div class="driving-total"><strong id="sideDrivingTotal">0</strong><span>hours logged</span></div>
-                <div class="split-stats"><div><strong id="sideDayHours">0</strong><span>day</span></div><div><strong id="sideNightHours">0</strong><span>night</span></div></div>
-                <button type="button" class="text-button light-text-button" data-go-view="driving">Open driving log <span aria-hidden="true">→</span></button>
-              </section>
-
-              <section class="panel-card tip-card">
-                <span class="tip-symbol" aria-hidden="true">✦</span>
-                <p>“You don't have to see the whole staircase. Just take the first step.”</p>
-                <small>A gentle reminder for your year</small>
-              </section>
-            </aside>
-          </div>
-        </section>
-
-        <section class="view-panel" id="view-calendar" aria-labelledby="page-title-calendar" hidden>
-          <div class="page-heading">
-            <div><p class="eyebrow">THE BIG PICTURE</p><h1 id="page-title-calendar">Your 2027 calendar</h1><p class="subheading">Pick a day to plan it. Export a month to your calendar app.</p></div>
-            <button class="button button-dark" type="button" id="exportICS">Export month <span aria-hidden="true">↗</span></button>
-          </div>
-          <div class="calendar-layout">
-            <section class="panel-card full-calendar-card">
-              <div class="calendar-toolbar"><div class="month-control"><button type="button" class="icon-button" id="calendarPrevMonth" aria-label="Previous month">←</button><h2 id="calendarMonthTitle">January 2027</h2><button type="button" class="icon-button" id="calendarNextMonth" aria-label="Next month">→</button></div><span class="calendar-legend"><i class="legend-dot school-dot"></i>School <i class="legend-dot event-dot"></i>Planned</span></div>
-              <div class="full-weekdays" aria-hidden="true"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div>
-              <div class="full-calendar-grid" id="fullCalendarGrid"></div>
-            </section>
-            <aside class="calendar-side">
-              <section class="panel-card school-settings-card">
-                <div class="section-heading"><div><p class="section-kicker">YOUR WEEKDAY TEMPLATE</p><h2>School hours</h2></div><span class="template-icon">▤</span></div>
-                <p class="card-description">School begins January 5. Add hours when you know them; weekdays are a starting template you can adjust.</p>
-                <form id="schoolForm" class="school-form">
-                  <div class="time-range"><label class="field-label">Start<input id="schoolStart" type="time"></label><span>to</span><label class="field-label">End<input id="schoolEnd" type="time"></label></div>
-                  <fieldset class="weekday-fieldset"><legend>School days</legend><div class="weekday-picks"><label><input type="checkbox" value="1" checked><span>M</span></label><label><input type="checkbox" value="2" checked><span>T</span></label><label><input type="checkbox" value="3" checked><span>W</span></label><label><input type="checkbox" value="4" checked><span>T</span></label><label><input type="checkbox" value="5" checked><span>F</span></label><label><input type="checkbox" value="6"><span>S</span></label><label><input type="checkbox" value="0"><span>S</span></label></div></fieldset>
-                  <button class="button button-dark full-width" type="submit">Save school template</button>
-                  <p class="school-save-status" id="schoolSaveStatus">The template is optional and editable.</p>
-                </form>
-              </section>
-              <section class="panel-card calendar-help-card"><p class="section-kicker">QUICK TIP</p><h3>Keep it flexible</h3><p>Tap a date to open your daily plan. Add breaks and days off as you learn the school calendar.</p><button class="text-button" type="button" data-go-view="day">Go to daily planner <span aria-hidden="true">→</span></button></section>
-            </aside>
-          </div>
-          <p class="privacy-note"><span aria-hidden="true">⌑</span> This planner saves in this browser only. Use Export backup to carry it to another device.</p>
-        </section>
-
-        <section class="view-panel" id="view-goals" aria-labelledby="page-title-goals" hidden>
-          <div class="page-heading">
-            <div><p class="eyebrow">A YEAR OF SMALL WINS</p><h1 id="page-title-goals">Goals & habits</h1><p class="subheading">Set a direction, then make it yours as you go.</p></div>
-          </div>
-          <div class="goal-intro-grid">
-            <article class="goal-intro-card"><span class="goal-intro-icon">◎</span><div><strong>Start with a few</strong><p>These are editable starter goals. Change the names, targets, and timeframes to fit your life.</p></div></article>
-            <article class="goal-intro-card goal-intro-cream"><span class="goal-intro-icon">✳</span><div><strong>Progress, not pressure</strong><p>Use the + button when you finish a session. You can adjust your plan anytime.</p></div></article>
-          </div>
-          <section class="panel-card carryover-card" aria-labelledby="carryoverTitle">
-            <div class="section-heading"><div><p class="section-kicker">LOOKING BACK, MOVING FORWARD</p><h2 id="carryoverTitle">2026 carry-overs</h2><p class="carryover-description">What did you mean to do last year but didn't get to? Keep what still matters; set aside the rest.</p></div><span class="count-pill" id="carryoverCount">0 to review</span></div>
-            <form id="carryoverForm" class="inline-add-form">
-              <label class="visually-hidden" for="carryoverInput">Add an unfinished 2026 goal</label>
-              <input id="carryoverInput" type="text" maxlength="100" placeholder="Something I meant to do in 2026…" required>
-              <button class="button button-dark" type="submit">Add to review <span aria-hidden="true">＋</span></button>
-            </form>
-            <div class="carryover-list" id="carryoverList"></div>
-            <p class="empty-copy" id="carryoverEmpty">Nothing here yet. Add a goal you still want to consider for 2027.</p>
-          </section>
-          <div class="goals-content-grid">
-            <section class="panel-card goals-list-card"><div class="section-heading"><div><p class="section-kicker">YOUR DIRECTION</p><h2>My goals</h2></div><span class="count-pill" id="goalCount">0 goals</span></div><div class="goal-list" id="goalList"></div><p class="empty-copy" id="goalEmpty">Add a goal to start shaping your year.</p></section>
-            <section class="panel-card add-goal-card"><div class="section-heading"><div><p class="section-kicker">MAKE IT YOURS</p><h2>Add a goal</h2></div><span class="plus-badge">＋</span></div>
-              <form id="goalForm" class="stacked-form">
-                <label class="field-label">Goal name<input id="goalName" type="text" maxlength="70" placeholder="e.g. Learn a new skill" required></label>
-                <div class="goal-target-fields"><label class="field-label">Target<input id="goalTarget" type="number" min="1" max="999" step="1" value="3" required></label><label class="field-label">Unit<input id="goalUnit" type="text" maxlength="24" value="sessions" required></label></div>
-                <label class="field-label">Timeframe<select id="goalPeriod"><option value="week">Each week</option><option value="month">Each month</option><option value="year">For the year</option></select></label>
-                <button class="button button-dark full-width" type="submit">Add this goal <span aria-hidden="true">＋</span></button>
-              </form>
-            </section>
-          </div>
-          <section class="panel-card habit-settings-card"><div class="section-heading"><div><p class="section-kicker">DAILY CHECK-IN TARGETS</p><h2>Gentle defaults</h2></div><span class="soft-caption">Adjust any time</span></div>
-            <div class="target-settings-grid">
-              <label class="target-setting"><span class="target-emoji">◌</span><span><strong>Water target</strong><small>cups per day</small></span><input id="waterTargetInput" type="number" min="1" max="30" step="1"></label>
-              <label class="target-setting"><span class="target-emoji">☾</span><span><strong>Sleep target</strong><small>hours per night</small></span><input id="sleepTargetInput" type="number" min="1" max="24" step="0.5"></label>
-              <label class="target-setting"><span class="target-emoji">↗</span><span><strong>Move target</strong><small>minutes per day</small></span><input id="walkTargetInput" type="number" min="1" max="180" step="5"></label>
-            </div>
-          </section>
-        </section>
-
-        <section class="view-panel" id="view-driving" aria-labelledby="page-title-driving" hidden>
-          <div class="page-heading">
-            <div><p class="eyebrow">PRACTICE, ONE TRIP AT A TIME</p><h1 id="page-title-driving">Driving log</h1><p class="subheading">Keep track of daytime and nighttime practice in one place.</p></div>
-            <button class="button button-quiet" type="button" data-go-view="day">← Daily planner</button>
-          </div>
-          <div class="driving-summary-grid">
-            <article class="driving-summary-card total-card"><span class="summary-label">TOTAL PRACTICE</span><strong id="driveTotalLarge">0.00</strong><span>hours</span><i class="summary-art">↗</i></article>
-            <article class="driving-summary-card day-card"><span class="summary-label">DAYTIME</span><strong id="driveDayLarge">0.00</strong><span>hours logged</span><i class="summary-art">☼</i></article>
-            <article class="driving-summary-card night-card"><span class="summary-label">NIGHTTIME</span><strong id="driveNightLarge">0.00</strong><span>hours logged</span><i class="summary-art">☾</i></article>
-          </div>
-          <div class="driving-workspace">
-            <section class="panel-card drive-form-card"><div class="section-heading"><div><p class="section-kicker">ADD A PRACTICE SESSION</p><h2>Log your drive</h2></div><span class="template-icon">↗</span></div>
-              <form id="driveForm" class="stacked-form">
-                <label class="field-label">Date<input id="driveDate" type="date" min="2027-01-01" max="2027-12-31" required></label>
-                <div class="drive-hour-fields"><label class="field-label">Day hours<input id="driveDayInput" type="number" min="0" max="24" step="0.25" value="0" required></label><label class="field-label">Night hours<input id="driveNightInput" type="number" min="0" max="24" step="0.25" value="0" required></label></div>
-                <label class="field-label">Optional note<input id="driveNote" type="text" maxlength="100" placeholder="Route, conditions, or a win"></label>
-                <button class="button button-dark full-width" type="submit">Save driving session <span aria-hidden="true">＋</span></button>
-              </form>
-            </section>
-            <section class="panel-card drive-history-card"><div class="section-heading"><div><p class="section-kicker">YOUR PRACTICE</p><h2>Session history</h2></div><span class="count-pill" id="driveCount">0 sessions</span></div>
-              <div class="drive-log-list" id="driveLogList"></div><p class="empty-copy" id="driveEmpty">Your first drive can go here when you're ready.</p>
-            </section>
-          </div>
-          <p class="privacy-note"><span aria-hidden="true">⌑</span> Practice times stay in this browser unless you export a backup.</p>
-        </section>
-
-        <section class="view-panel" id="view-home" aria-labelledby="page-title-home" hidden>
-          <div class="page-heading">
-            <div><p class="eyebrow">YOUR HOME, FROM HERE</p><h1 id="page-title-home">Home lights</h1><p class="subheading">Control your Matter lights through Home Assistant — right from your dashboard.</p></div>
-            <button class="button button-quiet" type="button" id="haRefresh" disabled>Refresh lights</button>
-          </div>
-          <div class="home-layout">
-            <section class="panel-card ha-connect-card" aria-labelledby="haConnectTitle">
-              <div class="section-heading"><div><p class="section-kicker">CONNECT TO HOME ASSISTANT</p><h2 id="haConnectTitle">Link your Home Assistant</h2></div><span class="count-pill" id="haConnectionPill">Not connected</span></div>
-              <p class="card-description">Matter lights show up in Home Assistant as <strong>light</strong> entities. Enter your Home Assistant address and a long-lived access token — it is stored only in this browser, never in this website's code.</p>
-              <form id="haForm" class="stacked-form">
-                <label class="field-label">Home Assistant URL<input id="haBaseUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://your-home.ui.nabu.casa" required></label>
-                <label class="field-label">Long-lived access token<input id="haToken" type="password" autocomplete="off" spellcheck="false" placeholder="Paste token from your Home Assistant profile" required></label>
-                <div class="ha-actions">
-                  <button class="button button-dark" type="submit" id="haConnect">Connect &amp; load lights</button>
-                  <button class="button button-outline" type="button" id="haDisconnect">Disconnect</button>
+                <div class="dashboard-stat-grid">
+                  <article class="dashboard-stat-card">
+                    <span class="stat-icon lavender">✓</span>
+                    <div>
+                      <small>TASKS DONE</small><strong id="dashTaskSummary">0 / 0</strong><span>for this day</span>
+                    </div>
+                    <span class="stat-accent">01</span>
+                  </article>
+                  <article class="dashboard-stat-card">
+                    <span class="stat-icon cyan">▦</span>
+                    <div>
+                      <small>ON THE CALENDAR</small><strong id="dashEventSummary">0</strong><span>planned blocks</span>
+                    </div>
+                    <span class="stat-accent">02</span>
+                  </article>
+                  <article class="dashboard-stat-card">
+                    <span class="stat-icon amber">↗</span>
+                    <div>
+                      <small>DRIVING PRACTICE</small><strong><span id="dashDrivingSummary">0</span><em> hrs</em></strong><span>logged so far</span>
+                    </div>
+                    <span class="stat-accent">03</span>
+                  </article>
                 </div>
+
+                <div class="dashboard-content-grid">
+                  <section
+                    class="panel-card dashboard-plan-card"
+                    aria-labelledby="dashboardPlanTitle">
+                    <div class="section-heading">
+                      <div>
+                        <p class="section-kicker">
+                          TODAY, WITHOUT THE PRESSURE
+                        </p>
+                        <h2 id="dashboardPlanTitle">Your day</h2>
+                      </div>
+                      <button
+                        class="text-button"
+                        type="button"
+                        data-go-view="day">
+                        Open planner <span aria-hidden="true">→</span>
+                      </button>
+                    </div>
+                    <div class="dashboard-focus-block">
+                      <span class="focus-orb" aria-hidden="true">✦</span>
+                      <div>
+                        <small>MAIN FOCUS</small><strong id="dashboardFocusText">Choose one thing to focus on.</strong><span id="dashboardFocusStatus">A small next step is enough.</span>
+                      </div>
+                    </div>
+                    <div class="dashboard-agenda">
+                      <div class="dashboard-subheading">
+                        <strong>Schedule</strong><span id="dashboardAgendaCount">0 items</span>
+                      </div>
+                      <div
+                        id="dashboardAgendaList"
+                        class="dashboard-agenda-list"></div>
+                      <p class="empty-copy" id="dashboardAgendaEmpty">
+                        Nothing planned yet. You can add a block whenever you're
+                        ready.
+                      </p>
+                    </div>
+                  </section>
+                  <section
+                    class="panel-card dashboard-goals-card"
+                    aria-labelledby="dashboardGoalsTitle">
+                    <div class="section-heading">
+                      <div>
+                        <p class="section-kicker">THE BIG PICTURE</p>
+                        <h2 id="dashboardGoalsTitle">Goals in motion</h2>
+                      </div>
+                      <button
+                        class="text-button"
+                        type="button"
+                        data-go-view="goals">
+                        All goals <span aria-hidden="true">→</span>
+                      </button>
+                    </div>
+                    <div
+                      id="dashboardGoalsPreview"
+                      class="dashboard-goals-preview"></div>
+                    <p class="empty-copy" id="dashboardGoalsEmpty">
+                      Your next goal can start with one small action.
+                    </p>
+                  </section>
+                </div>
+
+                <section
+                  class="panel-card dashboard-task-card"
+                  aria-labelledby="dashboardTasksTitle">
+                  <div class="section-heading">
+                    <div>
+                      <p class="section-kicker">KEEP IT DOABLE</p>
+                      <h2 id="dashboardTasksTitle">Next up</h2>
+                    </div>
+                    <span class="count-pill" id="dashboardTaskCount">0 open</span>
+                  </div>
+                  <div
+                    id="dashboardTasksPreview"
+                    class="dashboard-tasks-preview"></div>
+                  <p class="empty-copy" id="dashboardTasksEmpty">
+                    Your task list is clear. Add a small next step in your
+                    planner.
+                  </p>
+                  <button
+                    class="text-button dashboard-tasks-link"
+                    type="button"
+                    data-go-view="day">
+                    Go to today's tasks <span aria-hidden="true">→</span>
+                  </button>
+                </section>
+              </div>
+
+              <aside class="dashboard-side-column">
+                <section
+                  class="panel-card dashboard-calendar-card"
+                  aria-labelledby="dashboardMonthTitle">
+                  <div class="section-heading mini-heading">
+                    <div>
+                      <p class="section-kicker">YOUR MONTH</p>
+                      <h2 id="dashboardMonthTitle">January 2027</h2>
+                    </div>
+                    <div class="mini-month-actions">
+                      <button
+                        type="button"
+                        class="mini-arrow"
+                        id="dashboardPrevMonth"
+                        aria-label="Previous month">
+                        ‹</button><button
+                        type="button"
+                        class="mini-arrow"
+                        id="dashboardNextMonth"
+                        aria-label="Next month">
+                        ›
+                      </button>
+                    </div>
+                  </div>
+                  <div class="mini-weekdays" aria-hidden="true">
+                    <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+                  </div>
+                  <div
+                    class="mini-calendar-grid"
+                    id="dashboardCalendarGrid"></div>
+                  <button
+                    type="button"
+                    class="text-button"
+                    id="dashboardOpenCalendar">
+                    Open full calendar <span aria-hidden="true">→</span>
+                  </button>
+                </section>
+
+                <section class="dashboard-checkin-card panel-card">
+                  <div class="section-heading">
+                    <div>
+                      <p class="section-kicker">A QUICK CHECK-IN</p>
+                      <h2>How you're showing up</h2>
+                    </div>
+                    <span class="checkin-spark">✧</span>
+                  </div>
+                  <div class="dashboard-checkin-row">
+                    <span class="checkin-mark water-mark">◌</span><span>Water</span><strong id="dashWaterCheck">0 / 8</strong>
+                  </div>
+                  <div class="dashboard-checkin-row">
+                    <span class="checkin-mark sleep-mark">☾</span><span>Sleep</span><strong id="dashSleepCheck">— hrs</strong>
+                  </div>
+                  <div class="dashboard-checkin-row">
+                    <span class="checkin-mark move-mark">↗</span><span>Movement</span><strong id="dashMoveCheck">0 min</strong>
+                  </div>
+                  <div class="dashboard-checkin-row">
+                    <span class="checkin-mark workout-mark">✳</span><span>Workout</span><strong id="dashWorkoutCheck">Not yet</strong>
+                  </div>
+                  <button
+                    type="button"
+                    class="text-button checkin-link"
+                    data-go-view="day">
+                    Update your check-in <span aria-hidden="true">→</span>
+                  </button>
+                </section>
+
+                <section class="dashboard-note-card">
+                  <span class="note-orbit" aria-hidden="true">✦</span>
+                  <p>
+                    Progress isn't a straight line. This is your space to find
+                    your pace.
+                  </p>
+                  <small>MADE FOR REAL LIFE</small>
+                </section>
+              </aside>
+            </div>
+          </section>
+          <!-- Daily planner -->
+
+          <section
+            class="view-panel"
+            id="view-day"
+            aria-labelledby="page-title-day"
+            hidden>
+            <div class="page-heading day-heading">
+              <div>
+                <p class="eyebrow">YOUR DAY, MADE YOURS</p>
+                <h1 id="page-title-day">Daily planner</h1>
+                <p class="subheading">
+                  Keep your focus gentle and your next step clear.
+                </p>
+              </div>
+              <div class="date-stepper" aria-label="Choose a date">
+                <button
+                  class="icon-button"
+                  type="button"
+                  id="previousDay"
+                  aria-label="Previous day">
+                  ←
+                </button>
+                <button
+                  class="date-stepper-label"
+                  type="button"
+                  id="selectedDateLabel"
+                  aria-live="polite"></button>
+                <button
+                  class="icon-button"
+                  type="button"
+                  id="nextDay"
+                  aria-label="Next day">
+                  →
+                </button>
+              </div>
+            </div>
+
+            <div class="day-layout">
+              <div class="day-main-column">
+                <article class="focus-card">
+                  <div class="focus-card-top">
+                    <div>
+                      <span class="section-kicker light-kicker">ONE THING FIRST</span>
+                      <h2>Today's focus</h2>
+                    </div>
+                    <div
+                      class="score-ring"
+                      id="scoreRing"
+                      title="Daily score from focus, water, sleep, movement, and workout check-ins"
+                      aria-label="Daily score">
+                      <span id="scoreValue">0</span><small>/100</small>
+                    </div>
+                  </div>
+                  <label class="visually-hidden" for="focusInput">Today's main focus</label>
+                  <input
+                    id="focusInput"
+                    class="focus-input"
+                    type="text"
+                    maxlength="120"
+                    placeholder="What would make today feel worthwhile?"
+                  />
+                  <label class="focus-check"><input id="focusDone" type="checkbox" /><span
+                      class="checkmark"></span><span>I've made progress on this</span></label>
+                  <div class="focus-card-bottom">
+                    <span>A daily snapshot of how your year is going — a guide, not
+                      a grade.</span><span id="scoreLabel">A fresh start</span>
+                  </div>
+                </article>
+
+                <section
+                  class="panel-card task-card"
+                  aria-labelledby="tasksTitle">
+                  <div class="section-heading">
+                    <div>
+                      <p class="section-kicker">MAKE IT DOABLE</p>
+                      <h2 id="tasksTitle">Today's to-dos</h2>
+                    </div>
+                    <span class="count-pill" id="taskCount">0 / 0</span>
+                  </div>
+                  <form id="taskForm" class="inline-add-form">
+                    <label class="visually-hidden" for="taskInput">Add a to-do</label>
+                    <input
+                      id="taskInput"
+                      type="text"
+                      maxlength="100"
+                      placeholder="Add a small next step…"
+                      required
+                    />
+                    <button class="button button-dark" type="submit">
+                      Add task <span aria-hidden="true">＋</span>
+                    </button>
+                  </form>
+                  <ul class="task-list" id="taskList"></ul>
+                  <p class="empty-copy" id="taskEmpty">
+                    No to-dos yet. Add one thing you can finish.
+                  </p>
+                </section>
+
+                <section
+                  class="panel-card routine-card"
+                  aria-labelledby="routineTitle">
+                  <div class="section-heading">
+                    <div>
+                      <p class="section-kicker">TAKE CARE OF YOURSELF</p>
+                      <h2 id="routineTitle">Daily check-in</h2>
+                    </div>
+                    <span class="soft-caption">Edit targets in Goals & habits</span>
+                  </div>
+                  <div class="routine-grid">
+                    <article class="routine-tile water-tile">
+                      <div class="routine-icon water-icon" aria-hidden="true">
+                        ◌
+                      </div>
+                      <div class="routine-label">
+                        <strong>Water</strong><span id="waterSummary">0 / 8 cups</span>
+                      </div>
+                      <div class="stepper-control">
+                        <button
+                          type="button"
+                          class="tiny-step"
+                          data-water="minus"
+                          aria-label="Remove a cup">
+                          −</button><button
+                          type="button"
+                          class="tiny-step"
+                          data-water="plus"
+                          aria-label="Add a cup">
+                          +
+                        </button>
+                      </div>
+                      <div class="progress-track">
+                        <span id="waterProgress"></span>
+                      </div>
+                    </article>
+                    <article class="routine-tile sleep-tile">
+                      <div class="routine-icon sleep-icon" aria-hidden="true">
+                        ☾
+                      </div>
+                      <div class="routine-label">
+                        <strong>Sleep</strong><span>hours last night</span>
+                      </div>
+                      <label class="visually-hidden" for="sleepInput">Hours of sleep</label>
+                      <input
+                        class="number-input"
+                        id="sleepInput"
+                        type="number"
+                        min="0"
+                        max="24"
+                        step="0.5"
+                        placeholder="—"
+                      />
+                      <div class="progress-track">
+                        <span id="sleepProgress"></span>
+                      </div>
+                    </article>
+                    <article class="routine-tile walk-tile">
+                      <div class="routine-icon walk-icon" aria-hidden="true">
+                        ↗
+                      </div>
+                      <div class="routine-label">
+                        <strong>Move</strong><span id="walkSummary">0 / 20 min</span>
+                      </div>
+                      <label class="visually-hidden" for="walkInput">Minutes walked</label>
+                      <input
+                        class="number-input"
+                        id="walkInput"
+                        type="number"
+                        min="0"
+                        max="1440"
+                        step="5"
+                        placeholder="0"
+                      />
+                      <div class="progress-track">
+                        <span id="walkProgress"></span>
+                      </div>
+                    </article>
+                    <label class="routine-tile workout-tile" for="workoutDone">
+                      <span class="routine-icon workout-icon" aria-hidden="true">✳</span>
+                      <span class="routine-label"><strong>Workout</strong><span>Showed up for me</span></span>
+                      <input
+                        class="switch-input"
+                        id="workoutDone"
+                        type="checkbox"
+                      /><span class="switch" aria-hidden="true"></span>
+                    </label>
+                  </div>
+                </section>
+
+                <section
+                  class="panel-card schedule-card"
+                  aria-labelledby="scheduleTitle">
+                  <div class="section-heading">
+                    <div>
+                      <p class="section-kicker">GIVE YOUR TIME A SHAPE</p>
+                      <h2 id="scheduleTitle">Schedule</h2>
+                    </div>
+                    <span class="soft-caption" id="scheduleDateCaption"></span>
+                  </div>
+                  <div class="school-off-wrap" id="schoolOffWrap" hidden>
+                    <label class="school-off-label"><input type="checkbox" id="schoolOff" /><span>School is off on this date</span></label>
+                  </div>
+                  <form id="eventForm" class="event-form">
+                    <div class="event-fields">
+                      <label class="field-label">What<input
+                          id="eventTitle"
+                          type="text"
+                          maxlength="80"
+                          placeholder="e.g. Workout, study session"
+                          required
+                      /></label>
+                      <label class="field-label">Time<input id="eventTime" type="time" required
+                      /></label>
+                      <label class="field-label">Minutes<input
+                          id="eventDuration"
+                          type="number"
+                          min="5"
+                          max="1440"
+                          step="5"
+                          value="60"
+                          required
+                      /></label>
+                      <label class="field-label">Type<select id="eventCategory">
+                          <option value="personal">Personal</option>
+                          <option value="school">School</option>
+                          <option value="workout">Workout</option>
+                          <option value="driving">Driving</option>
+                          <option value="focus">Focus</option>
+                        </select></label>
+                    </div>
+                    <button
+                      class="button button-outline add-event-button"
+                      type="submit">
+                      Add to schedule <span aria-hidden="true">＋</span>
+                    </button>
+                  </form>
+                  <ul class="event-list" id="eventList"></ul>
+                  <p class="empty-copy" id="eventEmpty">
+                    Your schedule is open. Add a block when you're ready.
+                  </p>
+                </section>
+
+                <section
+                  class="panel-card notes-card"
+                  aria-labelledby="notesTitle">
+                  <div class="section-heading">
+                    <div>
+                      <p class="section-kicker">A PLACE TO LAND</p>
+                      <h2 id="notesTitle">Notes & wins</h2>
+                    </div>
+                    <span class="saved-caption" id="notesSaved">Saved automatically</span>
+                  </div>
+                  <label class="visually-hidden" for="notesInput">Daily notes</label>
+                  <textarea
+                    id="notesInput"
+                    rows="4"
+                    maxlength="2000"
+                    placeholder="What went well? What do you want to remember?"></textarea>
+                </section>
+              </div>
+
+              <aside class="day-side-column">
+                <section class="panel-card mini-calendar-card">
+                  <div class="section-heading mini-heading">
+                    <div>
+                      <p class="section-kicker">JUMP TO A DAY</p>
+                      <h2 id="miniMonthTitle">January 2027</h2>
+                    </div>
+                    <div class="mini-month-actions">
+                      <button
+                        type="button"
+                        class="mini-arrow"
+                        id="miniPrevMonth"
+                        aria-label="Previous month">
+                        ‹</button><button
+                        type="button"
+                        class="mini-arrow"
+                        id="miniNextMonth"
+                        aria-label="Next month">
+                        ›
+                      </button>
+                    </div>
+                  </div>
+                  <div class="mini-weekdays" aria-hidden="true">
+                    <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+                  </div>
+                  <div class="mini-calendar-grid" id="miniCalendarGrid"></div>
+                  <button
+                    type="button"
+                    class="text-button"
+                    id="openFullCalendar">
+                    Open full calendar <span aria-hidden="true">→</span>
+                  </button>
+                </section>
+
+                <section class="side-highlight driving-highlight">
+                  <div class="highlight-heading">
+                    <span class="highlight-icon">↗</span><span>DRIVING PRACTICE</span>
+                  </div>
+                  <div class="driving-total">
+                    <strong id="sideDrivingTotal">0</strong><span>hours logged</span>
+                  </div>
+                  <div class="split-stats">
+                    <div>
+                      <strong id="sideDayHours">0</strong><span>day</span>
+                    </div>
+                    <div>
+                      <strong id="sideNightHours">0</strong><span>night</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    class="text-button light-text-button"
+                    data-go-view="driving">
+                    Open driving log <span aria-hidden="true">→</span>
+                  </button>
+                </section>
+
+                <section class="panel-card tip-card">
+                  <span class="tip-symbol" aria-hidden="true">✦</span>
+                  <p>
+                    “You don't have to see the whole staircase. Just take the
+                    first step.”
+                  </p>
+                  <small>A gentle reminder for your year</small>
+                </section>
+              </aside>
+            </div>
+          </section>
+          <!-- Calendar -->
+
+          <section
+            class="view-panel"
+            id="view-calendar"
+            aria-labelledby="page-title-calendar"
+            hidden>
+            <div class="page-heading">
+              <div>
+                <p class="eyebrow">THE BIG PICTURE</p>
+                <h1 id="page-title-calendar">Your 2027 calendar</h1>
+                <p class="subheading">
+                  Pick a day to plan it. Export a month to your calendar app.
+                </p>
+              </div>
+              <button class="button button-dark" type="button" id="exportICS">
+                Export month <span aria-hidden="true">↗</span>
+              </button>
+            </div>
+            <div class="calendar-layout">
+              <section class="panel-card full-calendar-card">
+                <div class="calendar-toolbar">
+                  <div class="month-control">
+                    <button
+                      type="button"
+                      class="icon-button"
+                      id="calendarPrevMonth"
+                      aria-label="Previous month">
+                      ←
+                    </button>
+                    <h2 id="calendarMonthTitle">January 2027</h2>
+                    <button
+                      type="button"
+                      class="icon-button"
+                      id="calendarNextMonth"
+                      aria-label="Next month">
+                      →
+                    </button>
+                  </div>
+                  <span class="calendar-legend"><i class="legend-dot school-dot"></i>School
+                    <i class="legend-dot event-dot"></i>Planned</span>
+                </div>
+                <div class="full-weekdays" aria-hidden="true">
+                  <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
+                </div>
+                <div class="full-calendar-grid" id="fullCalendarGrid"></div>
+              </section>
+              <aside class="calendar-side">
+                <section class="panel-card school-settings-card">
+                  <div class="section-heading">
+                    <div>
+                      <p class="section-kicker">YOUR WEEKDAY TEMPLATE</p>
+                      <h2>School hours</h2>
+                    </div>
+                    <span class="template-icon">▤</span>
+                  </div>
+                  <p class="card-description">
+                    School begins January 5. Add hours when you know them;
+                    weekdays are a starting template you can adjust.
+                  </p>
+                  <form id="schoolForm" class="school-form">
+                    <div class="time-range">
+                      <label class="field-label">Start<input id="schoolStart" type="time" /></label><span>to</span><label class="field-label">End<input id="schoolEnd" type="time"
+                      /></label>
+                    </div>
+                    <fieldset class="weekday-fieldset">
+                      <legend>School days</legend>
+                      <div class="weekday-picks">
+                        <label><input type="checkbox" value="1" checked /><span>M</span></label><label><input type="checkbox" value="2" checked /><span>T</span></label><label><input type="checkbox" value="3" checked /><span>W</span></label><label><input type="checkbox" value="4" checked /><span>T</span></label><label><input type="checkbox" value="5" checked /><span>F</span></label><label><input type="checkbox" value="6" /><span>S</span></label><label><input type="checkbox" value="0" /><span>S</span></label>
+                      </div>
+                    </fieldset>
+                    <button class="button button-dark full-width" type="submit">
+                      Save school template
+                    </button>
+                    <p class="school-save-status" id="schoolSaveStatus">
+                      The template is optional and editable.
+                    </p>
+                  </form>
+                </section>
+                <section class="panel-card calendar-help-card">
+                  <p class="section-kicker">QUICK TIP</p>
+                  <h3>Keep it flexible</h3>
+                  <p>
+                    Tap a date to open your daily plan. Add breaks and days off
+                    as you learn the school calendar.
+                  </p>
+                  <button class="text-button" type="button" data-go-view="day">
+                    Go to daily planner <span aria-hidden="true">→</span>
+                  </button>
+                </section>
+              </aside>
+            </div>
+            <p class="privacy-note">
+              <span aria-hidden="true">⌑</span> This planner saves in this
+              browser only. Use Export backup to carry it to another device.
+            </p>
+          </section>
+          <!-- Goals and habits -->
+
+          <section
+            class="view-panel"
+            id="view-goals"
+            aria-labelledby="page-title-goals"
+            hidden>
+            <div class="page-heading">
+              <div>
+                <p class="eyebrow">A YEAR OF SMALL WINS</p>
+                <h1 id="page-title-goals">Goals & habits</h1>
+                <p class="subheading">
+                  Set a direction, then make it yours as you go.
+                </p>
+              </div>
+            </div>
+            <div class="goal-intro-grid">
+              <article class="goal-intro-card">
+                <span class="goal-intro-icon">◎</span>
+                <div>
+                  <strong>Start with a few</strong>
+                  <p>
+                    These are editable starter goals. Change the names, targets,
+                    and timeframes to fit your life.
+                  </p>
+                </div>
+              </article>
+              <article class="goal-intro-card goal-intro-cream">
+                <span class="goal-intro-icon">✳</span>
+                <div>
+                  <strong>Progress, not pressure</strong>
+                  <p>
+                    Use the + button when you finish a session. You can adjust
+                    your plan anytime.
+                  </p>
+                </div>
+              </article>
+            </div>
+            <section
+              class="panel-card carryover-card"
+              aria-labelledby="carryoverTitle">
+              <div class="section-heading">
+                <div>
+                  <p class="section-kicker">LOOKING BACK, MOVING FORWARD</p>
+                  <h2 id="carryoverTitle">2026 carry-overs</h2>
+                  <p class="carryover-description">
+                    What did you mean to do last year but didn't get to? Keep
+                    what still matters; set aside the rest.
+                  </p>
+                </div>
+                <span class="count-pill" id="carryoverCount">0 to review</span>
+              </div>
+              <form id="carryoverForm" class="inline-add-form">
+                <label class="visually-hidden" for="carryoverInput">Add an unfinished 2026 goal</label>
+                <input
+                  id="carryoverInput"
+                  type="text"
+                  maxlength="100"
+                  placeholder="Something I meant to do in 2026…"
+                  required
+                />
+                <button class="button button-dark" type="submit">
+                  Add to review <span aria-hidden="true">＋</span>
+                </button>
               </form>
-              <p class="ha-status" id="haStatus" role="status" aria-live="polite">Not connected yet. Add your Home Assistant URL and token to load your lights.</p>
-              <div class="ha-help">
-                <strong>Getting a token</strong>
-                <p>In Home Assistant, open your profile (bottom of the sidebar) → <em>Security</em> → <em>Create token</em> under “Long-lived access tokens”, then paste it here.</p>
-                <strong>About the URL</strong>
-                <p>Because this dashboard is served over HTTPS, your browser can only reach Home Assistant at an <strong>HTTPS</strong> address that allows this site — for example Home Assistant Cloud (<code>https://….ui.nabu.casa</code>) or your own HTTPS reverse proxy. A plain <code>http://192.168…</code> address will be blocked by the browser as mixed content.</p>
+              <div class="carryover-list" id="carryoverList"></div>
+              <p class="empty-copy" id="carryoverEmpty">
+                Nothing here yet. Add a goal you still want to consider for
+                2027.
+              </p>
+            </section>
+            <div class="goals-content-grid">
+              <section class="panel-card goals-list-card">
+                <div class="section-heading">
+                  <div>
+                    <p class="section-kicker">YOUR DIRECTION</p>
+                    <h2>My goals</h2>
+                  </div>
+                  <span class="count-pill" id="goalCount">0 goals</span>
+                </div>
+                <div class="goal-list" id="goalList"></div>
+                <p class="empty-copy" id="goalEmpty">
+                  Add a goal to start shaping your year.
+                </p>
+              </section>
+              <section class="panel-card add-goal-card">
+                <div class="section-heading">
+                  <div>
+                    <p class="section-kicker">MAKE IT YOURS</p>
+                    <h2>Add a goal</h2>
+                  </div>
+                  <span class="plus-badge">＋</span>
+                </div>
+                <form id="goalForm" class="stacked-form">
+                  <label class="field-label">Goal name<input
+                      id="goalName"
+                      type="text"
+                      maxlength="70"
+                      placeholder="e.g. Learn a new skill"
+                      required
+                  /></label>
+                  <div class="goal-target-fields">
+                    <label class="field-label">Target<input
+                        id="goalTarget"
+                        type="number"
+                        min="1"
+                        max="999"
+                        step="1"
+                        value="3"
+                        required /></label><label class="field-label">Unit<input
+                        id="goalUnit"
+                        type="text"
+                        maxlength="24"
+                        value="sessions"
+                        required
+                    /></label>
+                  </div>
+                  <label class="field-label">Timeframe<select id="goalPeriod">
+                      <option value="week">Each week</option>
+                      <option value="month">Each month</option>
+                      <option value="year">For the year</option>
+                    </select></label>
+                  <button class="button button-dark full-width" type="submit">
+                    Add this goal <span aria-hidden="true">＋</span>
+                  </button>
+                </form>
+              </section>
+            </div>
+            <section class="panel-card habit-settings-card">
+              <div class="section-heading">
+                <div>
+                  <p class="section-kicker">DAILY CHECK-IN TARGETS</p>
+                  <h2>Gentle defaults</h2>
+                </div>
+                <span class="soft-caption">Adjust any time</span>
+              </div>
+              <div class="target-settings-grid">
+                <label class="target-setting"><span class="target-emoji">◌</span><span><strong>Water target</strong><small>cups per day</small></span><input
+                    id="waterTargetInput"
+                    type="number"
+                    min="1"
+                    max="30"
+                    step="1"
+                /></label>
+                <label class="target-setting"><span class="target-emoji">☾</span><span><strong>Sleep target</strong><small>hours per night</small></span><input
+                    id="sleepTargetInput"
+                    type="number"
+                    min="1"
+                    max="24"
+                    step="0.5"
+                /></label>
+                <label class="target-setting"><span class="target-emoji">↗</span><span><strong>Move target</strong><small>minutes per day</small></span><input
+                    id="walkTargetInput"
+                    type="number"
+                    min="1"
+                    max="180"
+                    step="5"
+                /></label>
               </div>
             </section>
-            <section class="panel-card ha-lights-card" aria-labelledby="haLightsTitle">
-              <div class="section-heading"><div><p class="section-kicker">MATTER LIGHTS VIA HOME ASSISTANT</p><h2 id="haLightsTitle">Your lights</h2></div><span class="count-pill" id="haLightCount">0 lights</span></div>
-              <div class="ha-lights-grid" id="haLights"></div>
-              <p class="empty-copy" id="haLightsEmpty">Connect above and your lights will appear here with on/off controls.</p>
-            </section>
-          </div>
-        </section>
-      </main>
+          </section>
+          <!-- Driving log -->
+
+          <section
+            class="view-panel"
+            id="view-driving"
+            aria-labelledby="page-title-driving"
+            hidden>
+            <div class="page-heading">
+              <div>
+                <p class="eyebrow">PRACTICE, ONE TRIP AT A TIME</p>
+                <h1 id="page-title-driving">Driving log</h1>
+                <p class="subheading">
+                  Keep track of daytime and nighttime practice in one place.
+                </p>
+              </div>
+              <button
+                class="button button-quiet"
+                type="button"
+                data-go-view="day">
+                ← Daily planner
+              </button>
+            </div>
+            <div class="driving-summary-grid">
+              <article class="driving-summary-card total-card">
+                <span class="summary-label">TOTAL PRACTICE</span><strong id="driveTotalLarge">0.00</strong><span>hours</span><i class="summary-art">↗</i>
+              </article>
+              <article class="driving-summary-card day-card">
+                <span class="summary-label">DAYTIME</span><strong id="driveDayLarge">0.00</strong><span>hours logged</span><i class="summary-art">☼</i>
+              </article>
+              <article class="driving-summary-card night-card">
+                <span class="summary-label">NIGHTTIME</span><strong id="driveNightLarge">0.00</strong><span>hours logged</span><i class="summary-art">☾</i>
+              </article>
+            </div>
+            <div class="driving-workspace">
+              <section class="panel-card drive-form-card">
+                <div class="section-heading">
+                  <div>
+                    <p class="section-kicker">ADD A PRACTICE SESSION</p>
+                    <h2>Log your drive</h2>
+                  </div>
+                  <span class="template-icon">↗</span>
+                </div>
+                <form id="driveForm" class="stacked-form">
+                  <label class="field-label">Date<input
+                      id="driveDate"
+                      type="date"
+                      min="2027-01-01"
+                      max="2027-12-31"
+                      required
+                  /></label>
+                  <div class="drive-hour-fields">
+                    <label class="field-label">Day hours<input
+                        id="driveDayInput"
+                        type="number"
+                        min="0"
+                        max="24"
+                        step="0.25"
+                        value="0"
+                        required /></label><label class="field-label">Night hours<input
+                        id="driveNightInput"
+                        type="number"
+                        min="0"
+                        max="24"
+                        step="0.25"
+                        value="0"
+                        required
+                    /></label>
+                  </div>
+                  <label class="field-label">Optional note<input
+                      id="driveNote"
+                      type="text"
+                      maxlength="100"
+                      placeholder="Route, conditions, or a win"
+                  /></label>
+                  <button class="button button-dark full-width" type="submit">
+                    Save driving session <span aria-hidden="true">＋</span>
+                  </button>
+                </form>
+              </section>
+              <section class="panel-card drive-history-card">
+                <div class="section-heading">
+                  <div>
+                    <p class="section-kicker">YOUR PRACTICE</p>
+                    <h2>Session history</h2>
+                  </div>
+                  <span class="count-pill" id="driveCount">0 sessions</span>
+                </div>
+                <div class="drive-log-list" id="driveLogList"></div>
+                <p class="empty-copy" id="driveEmpty">
+                  Your first drive can go here when you're ready.
+                </p>
+              </section>
+            </div>
+            <p class="privacy-note">
+              <span aria-hidden="true">⌑</span> Practice times stay in this
+              browser unless you export a backup.
+            </p>
+          </section>
+          <!-- Home lights -->
+
+          <section
+            class="view-panel"
+            id="view-home"
+            aria-labelledby="page-title-home"
+            hidden>
+            <div class="page-heading">
+              <div>
+                <p class="eyebrow">YOUR HOME, FROM HERE</p>
+                <h1 id="page-title-home">Home lights</h1>
+                <p class="subheading">
+                  Control your Matter lights through Home Assistant — right from
+                  your dashboard.
+                </p>
+              </div>
+              <button
+                class="button button-quiet"
+                type="button"
+                id="haRefresh"
+                disabled>
+                Refresh lights
+              </button>
+            </div>
+            <div class="home-layout">
+              <section
+                class="panel-card ha-connect-card"
+                aria-labelledby="haConnectTitle">
+                <div class="section-heading">
+                  <div>
+                    <p class="section-kicker">CONNECT TO HOME ASSISTANT</p>
+                    <h2 id="haConnectTitle">Link your Home Assistant</h2>
+                  </div>
+                  <span class="count-pill" id="haConnectionPill">Not connected</span>
+                </div>
+                <p class="card-description">
+                  Matter lights show up in Home Assistant as
+                  <strong>light</strong> entities. Enter your Home Assistant
+                  address and a long-lived access token — it is stored only in
+                  this browser, never in this website's code.
+                </p>
+                <form id="haForm" class="stacked-form">
+                  <label class="field-label">Home Assistant URL<input
+                      id="haBaseUrl"
+                      type="url"
+                      inputmode="url"
+                      autocomplete="off"
+                      spellcheck="false"
+                      placeholder="https://your-home.ui.nabu.casa"
+                      required
+                  /></label>
+                  <label class="field-label">Long-lived access token<input
+                      id="haToken"
+                      type="password"
+                      autocomplete="off"
+                      spellcheck="false"
+                      placeholder="Paste token from your Home Assistant profile"
+                      required
+                  /></label>
+                  <div class="ha-actions">
+                    <button
+                      class="button button-dark"
+                      type="submit"
+                      id="haConnect">
+                      Connect &amp; load lights
+                    </button>
+                    <button
+                      class="button button-outline"
+                      type="button"
+                      id="haDisconnect">
+                      Disconnect
+                    </button>
+                  </div>
+                </form>
+                <p
+                  class="ha-status"
+                  id="haStatus"
+                  role="status"
+                  aria-live="polite">
+                  Not connected yet. Add your Home Assistant URL and token to
+                  load your lights.
+                </p>
+                <div class="ha-help">
+                  <strong>Getting a token</strong>
+                  <p>
+                    In Home Assistant, open your profile (bottom of the sidebar)
+                    → <em>Security</em> → <em>Create token</em> under
+                    “Long-lived access tokens”, then paste it here.
+                  </p>
+                  <strong>About the URL</strong>
+                  <p>
+                    Because this dashboard is served over HTTPS, your browser
+                    can only reach Home Assistant at an
+                    <strong>HTTPS</strong> address that allows this site — for
+                    example Home Assistant Cloud
+                    (<code>https://….ui.nabu.casa</code>) or your own HTTPS
+                    reverse proxy. A plain <code>http://192.168…</code> address
+                    will be blocked by the browser as mixed content.
+                  </p>
+                </div>
+              </section>
+              <section
+                class="panel-card ha-lights-card"
+                aria-labelledby="haLightsTitle">
+                <div class="section-heading">
+                  <div>
+                    <p class="section-kicker">
+                      MATTER LIGHTS VIA HOME ASSISTANT
+                    </p>
+                    <h2 id="haLightsTitle">Your lights</h2>
+                  </div>
+                  <span class="count-pill" id="haLightCount">0 lights</span>
+                </div>
+                <div class="ha-lights-grid" id="haLights"></div>
+                <p class="empty-copy" id="haLightsEmpty">
+                  Connect above and your lights will appear here with on/off
+                  controls.
+                </p>
+              </section>
+            </div>
+          </section>
+        </main>
+      </div>
+      <footer class="app-footer">
+        <span>DAYBOOK 2027</span><span>Designed for real life — not perfect streaks.</span><button type="button" id="resetThisYear" class="reset-button">
+          Reset planner data
+        </button>
+      </footer>
     </div>
-    <footer class="app-footer"><span>DAYBOOK 2027</span><span>Designed for real life — not perfect streaks.</span><button type="button" id="resetThisYear" class="reset-button">Reset planner data</button></footer>
-  </div>
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-</body>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
 </html>

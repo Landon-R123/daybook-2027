@@ -229,7 +229,7 @@
   }
 
   function setView(view) {
-    if (!['dashboard', 'day', 'calendar', 'goals', 'driving'].includes(view)) return;
+    if (!['dashboard', 'day', 'calendar', 'goals', 'driving', 'home'].includes(view)) return;
     currentView = view;
     document.querySelectorAll('.view-panel').forEach((panel) => { panel.hidden = panel.id !== `view-${view}`; });
     document.querySelectorAll('.nav-link').forEach((button) => button.classList.toggle('active', button.dataset.view === view));
