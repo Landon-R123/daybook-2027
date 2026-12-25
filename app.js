@@ -9,7 +9,7 @@
   const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const CATEGORY_NAMES = { school: 'School', workout: 'Workout', driving: 'Driving', focus: 'Focus', personal: 'Personal' };
   const byId = (id) => document.getElementById(id);
-  let currentView = 'day';
+  let currentView = 'dashboard';
   let toastTimer;
 
   function makeId() {
@@ -229,7 +229,7 @@
   }
 
   function setView(view) {
-    if (!['day', 'calendar', 'goals', 'driving'].includes(view)) return;
+    if (!['dashboard', 'day', 'calendar', 'goals', 'driving'].includes(view)) return;
     currentView = view;
     document.querySelectorAll('.view-panel').forEach((panel) => { panel.hidden = panel.id !== `view-${view}`; });
     document.querySelectorAll('.nav-link').forEach((button) => button.classList.toggle('active', button.dataset.view === view));
@@ -276,6 +276,65 @@
     byId('schoolOff').checked = Boolean(state.schoolOff[date]);
     renderMiniCalendar();
     renderSideDrivingStats();
+  }
+
+  function renderDashboard() {
+    const date = state.selectedDate;
+    const habit = habitFor(date);
+    const tasks = Array.isArray(state.tasks[date]) ? state.tasks[date] : [];
+    const openTasks = tasks.filter((task) => !task.done);
+    const events = dayEvents(date);
+    const driving = sumDriving();
+    byId('dashboardDateLabel').textContent = dateFromISO(date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+    byId('dashboardPreviousDay').disabled = date === '2027-01-01';
+    byId('dashboardNextDay').disabled = date === '2027-12-31';
+    byId('dashTaskSummary').textContent = `${tasks.filter((task) => task.done).length} / ${tasks.length}`;
+    byId('dashEventSummary').textContent = String(events.length);
+    byId('dashDrivingSummary').textContent = formatHours(driving.day + driving.night);
+    byId('dashboardFocusText').textContent = habit.focus.trim() || 'Choose one thing to focus on.';
+    byId('dashboardFocusStatus').textContent = habit.focusDone ? 'Focus progress checked off — nice work.' : 'A small next step is enough.';
+    byId('dashWaterCheck').textContent = `${habit.water} / ${state.targets.water}`;
+    byId('dashSleepCheck').textContent = habit.sleep === '' ? '— hrs' : `${habit.sleep} hrs`;
+    byId('dashMoveCheck').textContent = `${habit.walk} min`;
+    byId('dashWorkoutCheck').textContent = habit.workout ? 'Done' : 'Not yet';
+
+    const agenda = byId('dashboardAgendaList');
+    byId('dashboardAgendaCount').textContent = `${events.length} ${events.length === 1 ? 'item' : 'items'}`;
+    byId('dashboardAgendaEmpty').hidden = events.length > 0;
+    agenda.innerHTML = events.slice(0, 4).map((event) => `
+      <div class="dashboard-agenda-item"><span class="agenda-time">${escapeHtml(timeLabel(event.time) || 'Anytime')}</span><i class="agenda-line ${escapeHtml(event.category || 'personal')}"></i><strong>${escapeHtml(event.title)}</strong><small>${escapeHtml(CATEGORY_NAMES[event.category] || 'Personal')}</small></div>`).join('');
+
+    const taskList = byId('dashboardTasksPreview');
+    byId('dashboardTaskCount').textContent = `${openTasks.length} open`;
+    byId('dashboardTasksEmpty').hidden = openTasks.length > 0;
+    taskList.innerHTML = openTasks.slice(0, 3).map((task) => `<div class="dashboard-task-row"><span class="task-mini-check" aria-hidden="true"></span><strong>${escapeHtml(task.text)}</strong></div>`).join('');
+
+    const goals = state.goals.slice(0, 3);
+    byId('dashboardGoalsEmpty').hidden = goals.length > 0;
+    byId('dashboardGoalsPreview').innerHTML = goals.map((goal) => {
+      const key = goalPeriodKey(goal, date);
+      const progress = positive(goal.progressByPeriod && goal.progressByPeriod[key], 0);
+      const percent = Math.min(100, Math.round((progress / goal.target) * 100));
+      return `<article class="dashboard-goal"><div class="dashboard-goal-copy"><strong>${escapeHtml(goal.name)}</strong><small>${progress} / ${goal.target} ${escapeHtml(goal.unit)}</small></div><span class="dashboard-goal-percent">${percent}%</span><div class="dashboard-goal-track"><span style="width:${percent}%"></span></div></article>`;
+    }).join('');
+
+    const selected = dateFromISO(date);
+    const weekStart = new Date(selected);
+    weekStart.setDate(selected.getDate() - mondayFirstIndex(selected.getDay()));
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekStart.getDate() + 6);
+    const shortRange = (value) => value.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    byId('dashboardWeekCaption').textContent = `${shortRange(weekStart)} — ${shortRange(weekEnd)}`;
+    byId('dashboardPulseGrid').innerHTML = Array.from({ length: 7 }, (_, index) => {
+      const day = new Date(weekStart);
+      day.setDate(weekStart.getDate() + index);
+      const inYear = dateInYear(day);
+      const dayString = isoDate(day);
+      const weekHabit = state.habits[dayString] || { focusDone: false, water: 0, sleep: '', walk: 0, workout: false };
+      const score = inYear ? calculateScore(weekHabit) : 0;
+      const label = day.toLocaleDateString('en-US', { weekday: 'short' });
+      return `<div class="pulse-day" aria-label="${label} ${day.getDate()}, check-in score ${score}"><div class="pulse-bar-shell"><span class="pulse-bar-fill" style="height:${score}%"></span><i></i></div><small>${label}</small><strong>${inYear ? score : '—'}</strong></div>`;
+    }).join('');
   }
 
   function renderTasks(date) {
@@ -327,8 +386,12 @@
       markup += `<button type="button" class="${classes}" data-date="${dateString}" ${canSelect ? '' : 'disabled'} aria-label="${date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}${isSelected ? ', selected' : ''}">${date.getDate()}</button>`;
     }
     byId('miniCalendarGrid').innerHTML = markup;
+    byId('dashboardCalendarGrid').innerHTML = markup;
+    byId('dashboardMonthTitle').textContent = monthTitle(month);
     byId('miniPrevMonth').disabled = month === '2027-01';
     byId('miniNextMonth').disabled = month === '2027-12';
+    byId('dashboardPrevMonth').disabled = month === '2027-01';
+    byId('dashboardNextMonth').disabled = month === '2027-12';
   }
 
   function renderFullCalendar() {
@@ -444,6 +507,7 @@
 
   function renderAll() {
     renderDay();
+    renderDashboard();
     renderFullCalendar();
     renderGoals();
     renderCarryovers();
@@ -483,9 +547,39 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function backupPayload() {
+    return JSON.stringify({ app: 'Daybook 2027', exportedAt: new Date().toISOString(), data: state }, null, 2);
+  }
+
   function exportBackup() {
-    downloadFile('daybook-2027-backup.json', JSON.stringify({ app: 'Daybook 2027', exportedAt: new Date().toISOString(), data: state }, null, 2), 'application/json');
+    downloadFile('daybook-2027-backup.json', backupPayload(), 'application/json');
     showToast('Planner backup downloaded.');
+  }
+
+  async function saveBackupToPhone() {
+    const content = backupPayload();
+    const file = new File([content], 'daybook-2027-backup.json', { type: 'application/json' });
+    let canShareFile = false;
+    try {
+      canShareFile = typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
+    } catch (error) {
+      canShareFile = false;
+    }
+    if (typeof navigator.share === 'function' && canShareFile) {
+      try {
+        await navigator.share({
+          title: 'Daybook 2027 backup',
+          text: 'Choose Save to Files or Downloads to keep a copy of your planner backup.',
+          files: [file]
+        });
+        showToast('Phone backup share action complete.');
+        return;
+      } catch (error) {
+        if (error && error.name === 'AbortError') return;
+      }
+    }
+    downloadFile('daybook-2027-backup.json', content, 'application/json');
+    showToast('Backup downloaded. Keep it in Files or Downloads on your phone.');
   }
 
   function icsEscape(value) {
@@ -531,6 +625,11 @@
   function bindEvents() {
     document.querySelectorAll('.nav-link').forEach((button) => button.addEventListener('click', () => setView(button.dataset.view)));
     document.querySelectorAll('[data-go-view]').forEach((button) => button.addEventListener('click', () => setView(button.dataset.goView)));
+    byId('dashboardPreviousDay').addEventListener('click', () => addDaysToSelected(-1));
+    byId('dashboardNextDay').addEventListener('click', () => addDaysToSelected(1));
+    byId('dashboardPrevMonth').addEventListener('click', () => { state.month = addMonths(state.month, -1); saveState(); renderAll(); });
+    byId('dashboardNextMonth').addEventListener('click', () => { state.month = addMonths(state.month, 1); saveState(); renderAll(); });
+    byId('dashboardOpenCalendar').addEventListener('click', () => setView('calendar'));
     byId('previousDay').addEventListener('click', () => addDaysToSelected(-1));
     byId('nextDay').addEventListener('click', () => addDaysToSelected(1));
     byId('miniPrevMonth').addEventListener('click', () => { state.month = addMonths(state.month, -1); saveState(); renderAll(); });
@@ -540,6 +639,7 @@
     byId('openFullCalendar').addEventListener('click', () => { state.month = state.selectedDate.slice(0, 7); saveState(); setView('calendar'); });
     byId('exportICS').addEventListener('click', exportMonthCalendar);
     byId('exportBackup').addEventListener('click', exportBackup);
+    byId('phoneBackup').addEventListener('click', saveBackupToPhone);
     byId('importBackupButton').addEventListener('click', () => byId('importBackupInput').click());
     byId('importBackupInput').addEventListener('change', async (event) => {
       const file = event.target.files && event.target.files[0];
@@ -774,6 +874,10 @@
       renderSideDrivingStats();
     });
     byId('miniCalendarGrid').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-date]');
+      if (button && !button.disabled) setSelectedDate(button.dataset.date);
+    });
+    byId('dashboardCalendarGrid').addEventListener('click', (event) => {
       const button = event.target.closest('[data-date]');
       if (button && !button.disabled) setSelectedDate(button.dataset.date);
     });
