@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#0b0c10" />
     <title>Daybook — Personal dashboard</title>
     <link rel="stylesheet" href="styles.css" />
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -321,6 +322,21 @@
                   </button>
                 </section>
 
+                <!-- Year countdown -->
+                <section class="countdown-card panel-card" aria-labelledby="countdownTitle">
+                  <p class="section-kicker">UNTIL 2028</p>
+                  <h2 id="countdownTitle" class="visually-hidden">Days left in 2027</h2>
+                  <div class="countdown-main">
+                    <strong id="daysLeftNumber">—</strong>
+                    <span>days left<br />in 2027</span>
+                  </div>
+                  <p class="countdown-detail" id="countdownDetail">Counting down to January 1, 2028…</p>
+                  <div class="countdown-progress" aria-hidden="true">
+                    <span id="countdownProgressBar"></span>
+                  </div>
+                  <p class="countdown-sub" id="countdownSub"></p>
+                </section>
+
                 <section class="dashboard-note-card">
                   <span class="note-orbit" aria-hidden="true">✦</span>
                   <p>
@@ -591,6 +607,26 @@
                     maxlength="2000"
                     placeholder="What went well? What do you want to remember?"></textarea>
                 </section>
+
+                <section
+                  class="panel-card day-goals-card"
+                  aria-labelledby="dayGoalsTitle">
+                  <div class="section-heading">
+                    <div>
+                      <p class="section-kicker">GOALS, FOR THIS DAY</p>
+                      <h2 id="dayGoalsTitle">Goals met today</h2>
+                    </div>
+                    <span class="count-pill" id="dayGoalsCount">0 met</span>
+                  </div>
+                  <p class="card-description day-goals-intro">
+                    Tap <strong>Mark met today</strong> when you finish a goal for
+                    this day, and jot a quick note under it.
+                  </p>
+                  <div class="day-goals-list" id="dayGoalsList"></div>
+                  <p class="empty-copy" id="dayGoalsEmpty">
+                    No goals yet. Add one in Goals &amp; habits.
+                  </p>
+                </section>
               </div>
 
               <aside class="day-side-column">
@@ -673,12 +709,35 @@
                 <p class="eyebrow">THE BIG PICTURE</p>
                 <h1 id="page-title-calendar">Your 2027 calendar</h1>
                 <p class="subheading">
-                  Pick a day to plan it. Export a month to your calendar app.
+                  Tap a day to plan it. Jump around with the month buttons,
+                  or pick a date.
                 </p>
               </div>
-              <button class="button button-dark" type="button" id="exportICS">
-                Export month <span aria-hidden="true">↗</span>
-              </button>
+              <div class="calendar-head-actions">
+                <button
+                  class="button button-dark"
+                  type="button"
+                  id="addDayToGoogle">
+                  Add selected day to Google Calendar
+                </button>
+                <button class="button button-quiet" type="button" id="exportICS">
+                  Export this month (.ics) <span aria-hidden="true">↗</span>
+                </button>
+              </div>
+            </div>
+            <div class="calendar-quickjump" role="group" aria-label="Jump to a month">
+              <button type="button" class="month-chip" data-jump-month="2027-01">Jan</button>
+              <button type="button" class="month-chip" data-jump-month="2027-02">Feb</button>
+              <button type="button" class="month-chip" data-jump-month="2027-03">Mar</button>
+              <button type="button" class="month-chip" data-jump-month="2027-04">Apr</button>
+              <button type="button" class="month-chip" data-jump-month="2027-05">May</button>
+              <button type="button" class="month-chip" data-jump-month="2027-06">Jun</button>
+              <button type="button" class="month-chip" data-jump-month="2027-07">Jul</button>
+              <button type="button" class="month-chip" data-jump-month="2027-08">Aug</button>
+              <button type="button" class="month-chip" data-jump-month="2027-09">Sep</button>
+              <button type="button" class="month-chip" data-jump-month="2027-10">Oct</button>
+              <button type="button" class="month-chip" data-jump-month="2027-11">Nov</button>
+              <button type="button" class="month-chip" data-jump-month="2027-12">Dec</button>
             </div>
             <div class="calendar-layout">
               <section class="panel-card full-calendar-card">
@@ -700,6 +759,21 @@
                       →
                     </button>
                   </div>
+                  <div class="calendar-date-jump">
+                    <label class="visually-hidden" for="calendarDateJump">Jump to a date</label>
+                    <input
+                      type="date"
+                      id="calendarDateJump"
+                      min="2027-01-01"
+                      max="2027-12-31"
+                    />
+                    <button
+                      type="button"
+                      class="button button-outline calendar-jump-button"
+                      id="calendarJumpGo">
+                      Go to date
+                    </button>
+                  </div>
                   <span class="calendar-legend"><i class="legend-dot school-dot"></i>School
                     <i class="legend-dot event-dot"></i>Planned</span>
                 </div>
@@ -707,6 +781,7 @@
                   <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
                 </div>
                 <div class="full-calendar-grid" id="fullCalendarGrid"></div>
+                <p class="calendar-selected-line" id="calendarSelectedLine" aria-live="polite"></p>
               </section>
               <aside class="calendar-side">
                 <section class="panel-card school-settings-card">
@@ -741,15 +816,58 @@
                   </form>
                 </section>
                 <section class="panel-card calendar-help-card">
-                  <p class="section-kicker">QUICK TIP</p>
-                  <h3>Keep it flexible</h3>
+                  <p class="section-kicker">GOOGLE CALENDAR</p>
+                  <h3>Send days to Google Calendar</h3>
                   <p>
-                    Tap a date to open your daily plan. Add breaks and days off
-                    as you learn the school calendar.
+                    Pick a day, then tap <strong>Add selected day to Google
+                    Calendar</strong>. It opens Google's event page with that
+                    day's schedule filled in — press Save there and it's added.
+                  </p>
+                  <p>
+                    Want a whole month at once? Tap <strong>Export this month
+                    (.ics)</strong>, then in Google Calendar go to Settings →
+                    Import → Upload and pick the file.
+                  </p>
+                  <p>
+                    This is a one-way send: changes in Google Calendar won't
+                    flow back here, and edits you make in this planner after
+                    sending won't update the Google copy. A live two-way sync
+                    would need you to sign in and approve access separately.
                   </p>
                   <button class="text-button" type="button" data-go-view="day">
                     Go to daily planner <span aria-hidden="true">→</span>
                   </button>
+                </section>
+                <section class="panel-card google-sync-card" aria-labelledby="googleSyncTitle">
+                  <p class="section-kicker">READ-ONLY GOOGLE CALENDAR</p>
+                  <h3 id="googleSyncTitle">See your Google events here</h3>
+                  <p class="card-description">
+                    Optional live view. This dashboard can read your Google
+                    Calendar — it never adds, edits, or deletes Google events,
+                    and nothing is published or stored on a server. Your
+                    sign-in token stays only in this browser.
+                  </p>
+                  <label class="field-label google-client-label">
+                    Google OAuth Client ID
+                    <input id="googleClientId" type="text" autocomplete="off" spellcheck="false" placeholder="123456789.apps.googleusercontent.com" />
+                  </label>
+                  <p class="google-hint">
+                    Create it free in Google Cloud Console (APIs &amp; Services →
+                    Credentials → OAuth client ID → Web application) with this
+                    site's address as an authorized JavaScript origin:
+                    <code>https://landon-r123.github.io</code>, and enable the
+                    Google Calendar API. Paste the Client ID here — only in
+                    this browser.
+                  </p>
+                  <div class="google-actions">
+                    <button class="button button-dark" type="button" id="googleConnect">Connect Google Calendar (read-only)</button>
+                    <button class="button button-quiet" type="button" id="googleDisconnect" hidden>Disconnect</button>
+                  </div>
+                  <p class="google-status" id="googleStatus" aria-live="polite">
+                    Not connected. The one-way buttons above still work without connecting.
+                  </p>
+                  <div class="google-events" id="googleEventsList"></div>
+                  <p class="empty-copy" id="googleEventsEmpty" hidden>No Google events found for this month.</p>
                 </section>
               </aside>
             </div>

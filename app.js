@@ -28,9 +28,9 @@
       drives: [],
       targets: { water: 8, sleep: 8, walk: 20 },
       goals: [
-        { id: makeId(), name: 'Schoolwork focus sessions', target: 5, unit: 'sessions', period: 'week', progressByPeriod: {} },
-        { id: makeId(), name: 'Workouts', target: 3, unit: 'workouts', period: 'week', progressByPeriod: {} },
-        { id: makeId(), name: 'Driving practice', target: 2, unit: 'sessions', period: 'week', progressByPeriod: {} }
+        { id: makeId(), name: 'Schoolwork focus sessions', target: 5, unit: 'sessions', period: 'week', progressByPeriod: {}, dailyMet: {}, notes: {} },
+        { id: makeId(), name: 'Workouts', target: 3, unit: 'workouts', period: 'week', progressByPeriod: {}, dailyMet: {}, notes: {} },
+        { id: makeId(), name: 'Driving practice', target: 2, unit: 'sessions', period: 'week', progressByPeriod: {}, dailyMet: {}, notes: {} }
       ],
       carryovers: []
     };
@@ -58,6 +58,8 @@
         progressByPeriod: goal.progressByPeriod && typeof goal.progressByPeriod === 'object'
           ? goal.progressByPeriod
           : { [goal.period === 'year' ? YEAR : '2027-01']: positive(goal.progress, 0) },
+        dailyMet: goal.dailyMet && typeof goal.dailyMet === 'object' ? goal.dailyMet : {},
+        notes: goal.notes && typeof goal.notes === 'object' ? goal.notes : {},
         sourceCarryOverId: goal.sourceCarryOverId || null
       })) : base.goals,
       carryovers: Array.isArray(value.carryovers) ? value.carryovers
@@ -270,12 +272,74 @@
     byId('scoreLabel').textContent = score === 0 ? 'A fresh start' : score >= 80 ? 'Look at you go' : score >= 40 ? 'Steady progress' : 'One step at a time';
     renderTasks(date);
     renderEvents(date);
+    renderDayGoals(date);
     byId('scheduleDateCaption').textContent = date === SCHOOL_START ? 'First day of school' : formatShortDate(date);
     const schoolVisible = hasSchoolTemplate() && isSchoolDate(date);
     byId('schoolOffWrap').hidden = !schoolVisible;
     byId('schoolOff').checked = Boolean(state.schoolOff[date]);
     renderMiniCalendar();
     renderSideDrivingStats();
+  }
+
+  // Days left in 2027, counting from real today (not the planner's selected day).
+  function renderCountdown() {
+    const numberEl = byId('daysLeftNumber');
+    if (!numberEl) return;
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const yearStart = new Date(YEAR, 0, 1);
+    const yearEnd = new Date(YEAR, 11, 31);
+    const dayMs = 24 * 60 * 60 * 1000;
+    let daysLeft;
+    let label;
+    if (today < yearStart) {
+      daysLeft = Math.round((yearStart - today) / dayMs);
+      label = `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} until 2027 begins`;
+    } else if (today > yearEnd) {
+      daysLeft = 0;
+      label = '2027 is in the books';
+    } else {
+      daysLeft = Math.round((yearEnd - today) / dayMs) + 1; // today still counts
+      label = `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left in 2027`;
+    }
+    numberEl.textContent = String(daysLeft);
+    byId('countdownDetail').textContent = label;
+    const totalDays = 365; // 2027 is not a leap year
+    const elapsed = today < yearStart ? 0 : today > yearEnd ? totalDays : Math.round((today - yearStart) / dayMs) + 1;
+    const percent = Math.min(100, Math.max(0, Math.round((elapsed / totalDays) * 100)));
+    byId('countdownProgressBar').style.width = `${percent}%`;
+    byId('countdownSub').textContent = today < yearStart
+      ? 'The year starts January 1 — your planner is ready when you are.'
+      : today > yearEnd
+        ? 'Every day you planned in 2027 still counts here.'
+        : `${percent}% of the year gone · ${formatShortDate(state.selectedDate)} in your planner`;
+  }
+
+  // "Goals met today" list for the daily view, with a note box per goal.
+  function renderDayGoals(date) {
+    const listEl = byId('dayGoalsList');
+    if (!listEl) return;
+    const metCount = state.goals.filter((goal) => goal.dailyMet && goal.dailyMet[date]).length;
+    byId('dayGoalsCount').textContent = `${metCount} met`;
+    byId('dayGoalsEmpty').hidden = state.goals.length > 0;
+    listEl.innerHTML = state.goals.map((goal) => {
+      const met = Boolean(goal.dailyMet && goal.dailyMet[date]);
+      const note = goal.notes && goal.notes[date] ? String(goal.notes[date]) : '';
+      const key = goalPeriodKey(goal, date);
+      const progress = positive(goal.progressByPeriod && goal.progressByPeriod[key], 0);
+      return `<article class="day-goal ${met ? 'is-met' : ''}" data-id="${escapeHtml(goal.id)}">
+        <div class="day-goal-top">
+          <span class="day-goal-check" aria-hidden="true">${met ? '✓' : ''}</span>
+          <div class="day-goal-copy">
+            <strong>${escapeHtml(goal.name)}</strong>
+            <small>${progress} / ${goal.target} ${escapeHtml(goal.unit)} · ${escapeHtml(goalPeriodLabel(goal, date))}</small>
+          </div>
+          <button type="button" class="button ${met ? 'button-outline' : 'button-dark'} day-goal-toggle" data-day-goal-action="toggle" aria-pressed="${met}">${met ? 'Met today ✓' : 'Mark met today'}</button>
+        </div>
+        <label class="visually-hidden" for="note-${escapeHtml(goal.id)}">Note for ${escapeHtml(goal.name)} on ${escapeHtml(formatShortDate(date))}</label>
+        <textarea class="day-goal-note" id="note-${escapeHtml(goal.id)}" rows="2" maxlength="300" data-day-goal-note placeholder="A quick note about this goal today…">${escapeHtml(note)}</textarea>
+      </article>`;
+    }).join('');
   }
 
   function renderDashboard() {
@@ -420,6 +484,16 @@
     byId('fullCalendarGrid').innerHTML = markup;
     byId('calendarPrevMonth').disabled = month === '2027-01';
     byId('calendarNextMonth').disabled = month === '2027-12';
+    document.querySelectorAll('[data-jump-month]').forEach((chip) => {
+      chip.classList.toggle('is-current', chip.dataset.jumpMonth === month);
+    });
+    const jumpInput = byId('calendarDateJump');
+    if (jumpInput) jumpInput.value = state.selectedDate;
+    const selectedLine = byId('calendarSelectedLine');
+    if (selectedLine) {
+      const dayItems = dayEvents(state.selectedDate);
+      selectedLine.textContent = `Selected: ${formatLongDate(state.selectedDate)} · ${dayItems.length} ${dayItems.length === 1 ? 'item' : 'items'} planned`;
+    }
     byId('schoolStart').value = state.school.start || '';
     byId('schoolEnd').value = state.school.end || '';
     document.querySelectorAll('.weekday-picks input').forEach((input) => { input.checked = state.school.days.includes(Number(input.value)); });
@@ -508,6 +582,7 @@
   function renderAll() {
     renderDay();
     renderDashboard();
+    renderCountdown();
     renderFullCalendar();
     renderGoals();
     renderCarryovers();
@@ -622,6 +697,40 @@
     showToast(items.length ? `Exported ${items.length} calendar ${items.length === 1 ? 'item' : 'items'}.` : 'No timed items in this month yet.');
   }
 
+  // One-way: opens Google's event page prefilled with the selected day.
+  function addSelectedDayToGoogle() {
+    const date = state.selectedDate;
+    const events = dayEvents(date).filter((event) => event.time);
+    const stamp = (day, time) => `${day.replace(/-/g, '')}T${String(time || '0900').replace(':', '')}00`;
+    const compact = (day, time) => `${day.replace(/-/g, '')}T${String(time || '09:00').replace(':', '')}00`;
+    let title;
+    let start;
+    let end;
+    let details;
+    if (events.length === 1) {
+      const event = events[0];
+      title = event.title;
+      start = compact(date, event.time);
+      const endDate = dateFromISO(date);
+      const endMinutes = Number(event.time.slice(0, 2)) * 60 + Number(event.time.slice(3, 5)) + Math.max(5, Number(event.duration) || 60);
+      endDate.setDate(endDate.getDate() + Math.floor(endMinutes / 1440));
+      const clock = endMinutes % 1440;
+      end = compact(isoDate(endDate), `${String(Math.floor(clock / 60)).padStart(2, '0')}:${String(clock % 60).padStart(2, '0')}`);
+      details = `${formatLongDate(date)} · ${timeLabel(event.time)} · ${durationLabel(event.duration)} (${CATEGORY_NAMES[event.category] || 'Personal'})`;
+    } else {
+      title = events.length ? `Daybook — ${formatShortDate(date)}` : `Daybook — ${formatLongDate(date)}`;
+      start = compact(date, '09:00');
+      end = compact(date, '10:00');
+      details = events.length
+        ? events.map((event) => `${timeLabel(event.time)}–${event.title} (${durationLabel(event.duration)})`).join('\n')
+        : `${formatLongDate(date)} — no timed blocks planned yet in Daybook.`;
+    }
+    void stamp;
+    const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${start}/${end}&details=${encodeURIComponent(details)}`;
+    window.open(url, '_blank', 'noopener');
+    showToast('Opening Google Calendar — press Save there to add it. One-way send.');
+  }
+
   function bindEvents() {
     document.querySelectorAll('.nav-link').forEach((button) => button.addEventListener('click', () => setView(button.dataset.view)));
     document.querySelectorAll('[data-go-view]').forEach((button) => button.addEventListener('click', () => setView(button.dataset.goView)));
@@ -638,6 +747,43 @@
     byId('calendarNextMonth').addEventListener('click', () => { state.month = addMonths(state.month, 1); saveState(); renderAll(); });
     byId('openFullCalendar').addEventListener('click', () => { state.month = state.selectedDate.slice(0, 7); saveState(); setView('calendar'); });
     byId('exportICS').addEventListener('click', exportMonthCalendar);
+    byId('addDayToGoogle').addEventListener('click', addSelectedDayToGoogle);
+    document.querySelectorAll('[data-jump-month]').forEach((chip) => {
+      chip.addEventListener('click', () => { state.month = chip.dataset.jumpMonth; saveState(); renderAll(); });
+    });
+    byId('calendarJumpGo').addEventListener('click', () => {
+      const value = byId('calendarDateJump').value;
+      if (!isValidDate(value)) { showToast('Pick a date in 2027 first.'); return; }
+      setSelectedDate(value);
+    });
+    byId('dayGoalsList').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-day-goal-action="toggle"]');
+      if (!button) return;
+      const card = button.closest('[data-id]');
+      const goal = state.goals.find((item) => item.id === card.dataset.id);
+      if (!goal) return;
+      if (!goal.dailyMet) goal.dailyMet = {};
+      if (!goal.notes) goal.notes = {};
+      if (!goal.progressByPeriod) goal.progressByPeriod = {};
+      const date = state.selectedDate;
+      const wasMet = Boolean(goal.dailyMet[date]);
+      goal.dailyMet[date] = !wasMet;
+      const key = goalPeriodKey(goal, date);
+      goal.progressByPeriod[key] = Math.max(0, positive(goal.progressByPeriod[key], 0) + (wasMet ? -1 : 1));
+      saveState();
+      renderAll();
+      showToast(wasMet ? `Unmarked “${goal.name}” for today.` : `Nice — “${goal.name}” marked met today.`);
+    });
+    byId('dayGoalsList').addEventListener('input', (event) => {
+      const note = event.target.closest('[data-day-goal-note]');
+      if (!note) return;
+      const card = note.closest('[data-id]');
+      const goal = state.goals.find((item) => item.id === card.dataset.id);
+      if (!goal) return;
+      if (!goal.notes) goal.notes = {};
+      goal.notes[state.selectedDate] = note.value.slice(0, 300);
+      saveState();
+    });
     byId('exportBackup').addEventListener('click', exportBackup);
     byId('phoneBackup').addEventListener('click', saveBackupToPhone);
     byId('importBackupButton').addEventListener('click', () => byId('importBackupInput').click());
@@ -774,7 +920,7 @@
       if (action === 'carry') {
         let goal = linkedGoal || state.goals.find((entry) => entry.sourceCarryOverId === item.id);
         if (!goal) {
-          goal = { id: makeId(), name: item.title, target: 1, unit: 'milestone', period: 'year', progressByPeriod: {}, sourceCarryOverId: item.id };
+          goal = { id: makeId(), name: item.title, target: 1, unit: 'milestone', period: 'year', progressByPeriod: {}, dailyMet: {}, notes: {}, sourceCarryOverId: item.id };
           state.goals.push(goal);
         }
         item.linkedGoalId = goal.id;
@@ -807,7 +953,7 @@
       const name = byId('goalName').value.trim();
       const unit = byId('goalUnit').value.trim();
       if (!name || !unit) return;
-      state.goals.push({ id: makeId(), name, target: bounded(Number(byId('goalTarget').value) || 1, 1, 999), unit, period: byId('goalPeriod').value, progressByPeriod: {} });
+      state.goals.push({ id: makeId(), name, target: bounded(Number(byId('goalTarget').value) || 1, 1, 999), unit, period: byId('goalPeriod').value, progressByPeriod: {}, dailyMet: {}, notes: {} });
       byId('goalForm').reset();
       byId('goalTarget').value = 3;
       byId('goalUnit').value = 'sessions';
@@ -1032,7 +1178,139 @@
     });
   }
 
+  /* Google Calendar, read-only. Optional and browser-only: the OAuth Client
+     ID (public identifier, not a secret) and the access token live only in
+     this browser's localStorage. No event is ever created, edited, or
+     deleted, and no Google data is published anywhere. */
+  const GOOGLE_KEY = 'daybook-google-calendar-v1';
+  const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
+  let googleTokenClient = null;
+  let googleEvents = [];
+
+  function loadGoogleConfig() {
+    try {
+      const raw = localStorage.getItem(GOOGLE_KEY);
+      if (!raw) return { clientId: '', token: '', expiresAt: 0 };
+      const cfg = JSON.parse(raw);
+      return {
+        clientId: String(cfg.clientId || ''),
+        token: String(cfg.token || ''),
+        expiresAt: Number(cfg.expiresAt) || 0
+      };
+    } catch (error) { return { clientId: '', token: '', expiresAt: 0 }; }
+  }
+  function saveGoogleConfig(cfg) {
+    try { localStorage.setItem(GOOGLE_KEY, JSON.stringify(cfg)); } catch (error) { /* private mode */ }
+  }
+  function clearGoogleConfig() {
+    try { localStorage.removeItem(GOOGLE_KEY); } catch (error) { /* ignore */ }
+  }
+  function googleSetStatus(message, kind) {
+    const el = byId('googleStatus');
+    if (!el) return;
+    el.textContent = message;
+    el.className = 'google-status' + (kind ? ` is-${kind}` : '');
+    const disconnect = byId('googleDisconnect');
+    if (disconnect) disconnect.hidden = !loadGoogleConfig().token;
+  }
+  function renderGoogleEvents() {
+    const wrap = byId('googleEventsList');
+    if (!wrap) return;
+    wrap.innerHTML = googleEvents.map((event) => {
+      const when = event.start && event.start.dateTime
+        ? `${formatShortDate(event.start.dateTime.slice(0, 10))} · ${timeLabel(event.start.dateTime.slice(11, 16))}`
+        : event.start && event.start.date
+          ? formatLongDate(event.start.date)
+          : 'No time set';
+      return `<div class="google-event-row"><strong>${escapeHtml(event.summary || '(no title)')}</strong><small>${escapeHtml(when)}${event.location ? ` · ${escapeHtml(event.location)}` : ''}</small></div>`;
+    }).join('');
+    byId('googleEventsEmpty').hidden = googleEvents.length > 0;
+  }
+  async function googleLoadEvents() {
+    const cfg = loadGoogleConfig();
+    if (!cfg.token) { googleSetStatus('Not connected. The one-way buttons above still work without connecting.'); return; }
+    if (cfg.expiresAt && Date.now() > cfg.expiresAt) {
+      googleSetStatus('Your Google sign-in expired. Tap Connect again to refresh it (read-only).', 'error');
+      return;
+    }
+    googleSetStatus('Reading your Google Calendar for this month…');
+    const timeMin = `${state.month}-01T00:00:00Z`;
+    const timeMax = `${state.month}-01T00:00:00Z`;
+    const end = new Date(dateFromISO(`${state.month}-01`));
+    end.setMonth(end.getMonth() + 1);
+    const timeMaxValue = `${isoDate(end)}T00:00:00Z`;
+    void timeMax;
+    try {
+      const response = await fetch(
+        `https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=50&timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMaxValue)}`,
+        { headers: { Authorization: `Bearer ${cfg.token}` } }
+      );
+      if (response.status === 401) {
+        googleSetStatus('Google sign-in expired or was revoked. Tap Connect again (read-only).', 'error');
+        return;
+      }
+      if (!response.ok) throw new Error(`Google returned ${response.status}.`);
+      const data = await response.json();
+      googleEvents = Array.isArray(data.items) ? data.items : [];
+      renderGoogleEvents();
+      googleSetStatus(`Connected (read-only) — ${googleEvents.length} Google ${googleEvents.length === 1 ? 'event' : 'events'} in ${monthTitle(state.month)}.`, 'ok');
+    } catch (error) {
+      googleSetStatus('Could not read Google Calendar from this browser. Check your connection, then try connecting again.', 'error');
+    }
+  }
+  function googleConnect() {
+    const clientId = byId('googleClientId').value.trim();
+    if (!clientId.endsWith('.apps.googleusercontent.com')) {
+      googleSetStatus('Paste your Google OAuth Client ID first (it ends in .apps.googleusercontent.com). It is stored only in this browser.', 'error');
+      return;
+    }
+    const cfg = loadGoogleConfig();
+    saveGoogleConfig({ ...cfg, clientId });
+    if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+      googleSetStatus('Google sign-in library did not load. Check your connection and tap Connect again.', 'error');
+      return;
+    }
+    if (!googleTokenClient) {
+      googleTokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: GOOGLE_SCOPE,
+        callback: (response) => {
+          if (response.error) {
+            googleSetStatus('Google sign-in was cancelled or blocked. You can try again — nothing was changed.', 'error');
+            return;
+          }
+          const current = loadGoogleConfig();
+          saveGoogleConfig({ clientId, token: response.access_token, expiresAt: Date.now() + (Number(response.expires_in) || 3600) * 1000 });
+          void current;
+          googleLoadEvents();
+        }
+      });
+    }
+    googleTokenClient.requestAccessToken({ prompt: '' });
+  }
+  function googleInit() {
+    const cfg = loadGoogleConfig();
+    if (cfg.clientId) byId('googleClientId').value = cfg.clientId;
+    byId('googleClientId').addEventListener('change', (event) => {
+      const current = loadGoogleConfig();
+      saveGoogleConfig({ ...current, clientId: event.target.value.trim() });
+    });
+    byId('googleConnect').addEventListener('click', googleConnect);
+    byId('googleDisconnect').addEventListener('click', () => {
+      clearGoogleConfig();
+      googleEvents = [];
+      googleTokenClient = null;
+      renderGoogleEvents();
+      googleSetStatus('Disconnected. Your Google Client ID and sign-in token were removed from this browser.');
+    });
+    renderGoogleEvents();
+    if (cfg.token) googleLoadEvents();
+    else googleSetStatus('Not connected. The one-way buttons above still work without connecting.');
+  }
+
   bindEvents();
   haInit();
+  googleInit();
   renderAll();
+  setInterval(renderCountdown, 60000);
 })();
