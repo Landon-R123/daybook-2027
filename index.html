@@ -714,12 +714,6 @@
                 </p>
               </div>
               <div class="calendar-head-actions">
-                <button
-                  class="button button-dark"
-                  type="button"
-                  id="addDayToGoogle">
-                  Add selected day to Google Calendar
-                </button>
                 <button class="button button-quiet" type="button" id="exportICS">
                   Export this month (.ics) <span aria-hidden="true">↗</span>
                 </button>
@@ -817,22 +811,17 @@
                 </section>
                 <section class="panel-card calendar-help-card">
                   <p class="section-kicker">GOOGLE CALENDAR</p>
-                  <h3>Send days to Google Calendar</h3>
+                  <h3>Export to Google Calendar</h3>
                   <p>
-                    Pick a day, then tap <strong>Add selected day to Google
-                    Calendar</strong>. It opens Google's event page with that
-                    day's schedule filled in — press Save there and it's added.
-                  </p>
-                  <p>
-                    Want a whole month at once? Tap <strong>Export this month
+                    Tap <strong>Export this month
                     (.ics)</strong>, then in Google Calendar go to Settings →
-                    Import → Upload and pick the file.
+                    Import &amp; export → Import and pick the file. Importing
+                    the same file again may create duplicates.
                   </p>
                   <p>
-                    This is a one-way send: changes in Google Calendar won't
-                    flow back here, and edits you make in this planner after
-                    sending won't update the Google copy. A live two-way sync
-                    would need you to sign in and approve access separately.
+                    Importing is a one-time copy, not a live sync. Later edits
+                    to either calendar don't update the other. The optional
+                    read-only connection below displays Google events separately.
                   </p>
                   <button class="text-button" type="button" data-go-view="day">
                     Go to daily planner <span aria-hidden="true">→</span>
@@ -842,29 +831,29 @@
                   <p class="section-kicker">READ-ONLY GOOGLE CALENDAR</p>
                   <h3 id="googleSyncTitle">See your Google events here</h3>
                   <p class="card-description">
-                    Optional live view. This dashboard can read your Google
-                    Calendar — it never adds, edits, or deletes Google events,
-                    and nothing is published or stored on a server. Your
-                    sign-in token stays only in this browser.
+                    Optional live view of your primary Google Calendar for the
+                    selected month. This connection only reads events; it cannot
+                    add, edit, or delete them. Your sign-in token stays in this
+                    browser and events are not published.
                   </p>
                   <label class="field-label google-client-label">
                     Google OAuth Client ID
                     <input id="googleClientId" type="text" autocomplete="off" spellcheck="false" placeholder="123456789.apps.googleusercontent.com" />
                   </label>
                   <p class="google-hint">
-                    Create it free in Google Cloud Console (APIs &amp; Services →
-                    Credentials → OAuth client ID → Web application) with this
-                    site's address as an authorized JavaScript origin:
-                    <code>https://landon-r123.github.io</code>, and enable the
-                    Google Calendar API. Paste the Client ID here — only in
-                    this browser.
+                    Enable the Google Calendar API in a Google Cloud project,
+                    configure the consent screen and add yourself as a test
+                    user, then create an OAuth Web application client with this
+                    authorized JavaScript origin:
+                    <code>https://landon-r123.github.io</code>. Paste its
+                    Client ID here; no client secret is needed.
                   </p>
                   <div class="google-actions">
                     <button class="button button-dark" type="button" id="googleConnect">Connect Google Calendar (read-only)</button>
                     <button class="button button-quiet" type="button" id="googleDisconnect" hidden>Disconnect</button>
                   </div>
                   <p class="google-status" id="googleStatus" aria-live="polite">
-                    Not connected. The one-way buttons above still work without connecting.
+                    Not connected. The .ics export works without connecting.
                   </p>
                   <div class="google-events" id="googleEventsList"></div>
                   <p class="empty-copy" id="googleEventsEmpty" hidden>No Google events found for this month.</p>

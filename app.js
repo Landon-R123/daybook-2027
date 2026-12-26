@@ -290,22 +290,24 @@
     const yearStart = new Date(YEAR, 0, 1);
     const yearEnd = new Date(YEAR, 11, 31);
     const dayMs = 24 * 60 * 60 * 1000;
+    const calendarDay = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
     let daysLeft;
     let label;
     if (today < yearStart) {
-      daysLeft = Math.round((yearStart - today) / dayMs);
-      label = `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} until 2027 begins`;
+      const untilStart = Math.round((calendarDay(yearStart) - calendarDay(today)) / dayMs);
+      daysLeft = 365;
+      label = `${untilStart} ${untilStart === 1 ? 'day' : 'days'} until 2027 begins`;
     } else if (today > yearEnd) {
       daysLeft = 0;
       label = '2027 is in the books';
     } else {
-      daysLeft = Math.round((yearEnd - today) / dayMs) + 1; // today still counts
+      daysLeft = Math.round((calendarDay(yearEnd) - calendarDay(today)) / dayMs) + 1; // today still counts
       label = `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left in 2027`;
     }
     numberEl.textContent = String(daysLeft);
     byId('countdownDetail').textContent = label;
     const totalDays = 365; // 2027 is not a leap year
-    const elapsed = today < yearStart ? 0 : today > yearEnd ? totalDays : Math.round((today - yearStart) / dayMs) + 1;
+    const elapsed = today < yearStart ? 0 : today > yearEnd ? totalDays : totalDays - daysLeft;
     const percent = Math.min(100, Math.max(0, Math.round((elapsed / totalDays) * 100)));
     byId('countdownProgressBar').style.width = `${percent}%`;
     byId('countdownSub').textContent = today < yearStart
@@ -587,6 +589,7 @@
     renderGoals();
     renderCarryovers();
     renderDriving();
+    if (loadGoogleConfig().token && googleRequestedMonth !== state.month) googleLoadEvents();
   }
 
   function updateHabitInput(field, value) {
@@ -697,40 +700,6 @@
     showToast(items.length ? `Exported ${items.length} calendar ${items.length === 1 ? 'item' : 'items'}.` : 'No timed items in this month yet.');
   }
 
-  // One-way: opens Google's event page prefilled with the selected day.
-  function addSelectedDayToGoogle() {
-    const date = state.selectedDate;
-    const events = dayEvents(date).filter((event) => event.time);
-    const stamp = (day, time) => `${day.replace(/-/g, '')}T${String(time || '0900').replace(':', '')}00`;
-    const compact = (day, time) => `${day.replace(/-/g, '')}T${String(time || '09:00').replace(':', '')}00`;
-    let title;
-    let start;
-    let end;
-    let details;
-    if (events.length === 1) {
-      const event = events[0];
-      title = event.title;
-      start = compact(date, event.time);
-      const endDate = dateFromISO(date);
-      const endMinutes = Number(event.time.slice(0, 2)) * 60 + Number(event.time.slice(3, 5)) + Math.max(5, Number(event.duration) || 60);
-      endDate.setDate(endDate.getDate() + Math.floor(endMinutes / 1440));
-      const clock = endMinutes % 1440;
-      end = compact(isoDate(endDate), `${String(Math.floor(clock / 60)).padStart(2, '0')}:${String(clock % 60).padStart(2, '0')}`);
-      details = `${formatLongDate(date)} · ${timeLabel(event.time)} · ${durationLabel(event.duration)} (${CATEGORY_NAMES[event.category] || 'Personal'})`;
-    } else {
-      title = events.length ? `Daybook — ${formatShortDate(date)}` : `Daybook — ${formatLongDate(date)}`;
-      start = compact(date, '09:00');
-      end = compact(date, '10:00');
-      details = events.length
-        ? events.map((event) => `${timeLabel(event.time)}–${event.title} (${durationLabel(event.duration)})`).join('\n')
-        : `${formatLongDate(date)} — no timed blocks planned yet in Daybook.`;
-    }
-    void stamp;
-    const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${start}/${end}&details=${encodeURIComponent(details)}`;
-    window.open(url, '_blank', 'noopener');
-    showToast('Opening Google Calendar — press Save there to add it. One-way send.');
-  }
-
   function bindEvents() {
     document.querySelectorAll('.nav-link').forEach((button) => button.addEventListener('click', () => setView(button.dataset.view)));
     document.querySelectorAll('[data-go-view]').forEach((button) => button.addEventListener('click', () => setView(button.dataset.goView)));
@@ -747,7 +716,6 @@
     byId('calendarNextMonth').addEventListener('click', () => { state.month = addMonths(state.month, 1); saveState(); renderAll(); });
     byId('openFullCalendar').addEventListener('click', () => { state.month = state.selectedDate.slice(0, 7); saveState(); setView('calendar'); });
     byId('exportICS').addEventListener('click', exportMonthCalendar);
-    byId('addDayToGoogle').addEventListener('click', addSelectedDayToGoogle);
     document.querySelectorAll('[data-jump-month]').forEach((chip) => {
       chip.addEventListener('click', () => { state.month = chip.dataset.jumpMonth; saveState(); renderAll(); });
     });
@@ -1183,9 +1151,11 @@
      this browser's localStorage. No event is ever created, edited, or
      deleted, and no Google data is published anywhere. */
   const GOOGLE_KEY = 'daybook-google-calendar-v1';
-  const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
+  const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/calendar.events.owned.readonly';
   let googleTokenClient = null;
   let googleEvents = [];
+  let googleRequestedMonth = null;
+  let googleRequestId = 0;
 
   function loadGoogleConfig() {
     try {
@@ -1218,43 +1188,56 @@
     if (!wrap) return;
     wrap.innerHTML = googleEvents.map((event) => {
       const when = event.start && event.start.dateTime
-        ? `${formatShortDate(event.start.dateTime.slice(0, 10))} · ${timeLabel(event.start.dateTime.slice(11, 16))}`
+        ? new Date(event.start.dateTime).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
         : event.start && event.start.date
           ? formatLongDate(event.start.date)
           : 'No time set';
       return `<div class="google-event-row"><strong>${escapeHtml(event.summary || '(no title)')}</strong><small>${escapeHtml(when)}${event.location ? ` · ${escapeHtml(event.location)}` : ''}</small></div>`;
     }).join('');
-    byId('googleEventsEmpty').hidden = googleEvents.length > 0;
+    byId('googleEventsEmpty').hidden = !loadGoogleConfig().token || googleEvents.length > 0;
   }
   async function googleLoadEvents() {
     const cfg = loadGoogleConfig();
-    if (!cfg.token) { googleSetStatus('Not connected. The one-way buttons above still work without connecting.'); return; }
+    const month = state.month;
+    const requestId = ++googleRequestId;
+    googleRequestedMonth = month;
+    googleEvents = [];
+    renderGoogleEvents();
+    byId('googleEventsEmpty').hidden = true;
+    if (!cfg.token) { googleSetStatus('Not connected. The .ics export works without connecting.'); return; }
     if (cfg.expiresAt && Date.now() > cfg.expiresAt) {
       googleSetStatus('Your Google sign-in expired. Tap Connect again to refresh it (read-only).', 'error');
       return;
     }
-    googleSetStatus('Reading your Google Calendar for this month…');
-    const timeMin = `${state.month}-01T00:00:00Z`;
-    const timeMax = `${state.month}-01T00:00:00Z`;
-    const end = new Date(dateFromISO(`${state.month}-01`));
-    end.setMonth(end.getMonth() + 1);
-    const timeMaxValue = `${isoDate(end)}T00:00:00Z`;
-    void timeMax;
+    googleSetStatus(`Reading your primary Google Calendar for ${monthTitle(month)}…`);
+    const [year, monthNumber] = month.split('-').map(Number);
+    const timeMin = new Date(year, monthNumber - 1, 1).toISOString();
+    const timeMax = new Date(year, monthNumber, 1).toISOString();
     try {
-      const response = await fetch(
-        `https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=50&timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMaxValue)}`,
-        { headers: { Authorization: `Bearer ${cfg.token}` } }
-      );
-      if (response.status === 401) {
-        googleSetStatus('Google sign-in expired or was revoked. Tap Connect again (read-only).', 'error');
-        return;
-      }
-      if (!response.ok) throw new Error(`Google returned ${response.status}.`);
-      const data = await response.json();
-      googleEvents = Array.isArray(data.items) ? data.items : [];
+      let pageToken = '';
+      const items = [];
+      do {
+        const params = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', maxResults: '250', timeMin, timeMax });
+        if (pageToken) params.set('pageToken', pageToken);
+        const response = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
+          headers: { Authorization: `Bearer ${cfg.token}` }
+        });
+        if (requestId !== googleRequestId) return;
+        if (response.status === 401) {
+          googleSetStatus('Google sign-in expired or was revoked. Tap Connect again (read-only).', 'error');
+          return;
+        }
+        if (!response.ok) throw new Error(`Google returned ${response.status}.`);
+        const data = await response.json();
+        if (requestId !== googleRequestId) return;
+        if (Array.isArray(data.items)) items.push(...data.items);
+        pageToken = data.nextPageToken || '';
+      } while (pageToken);
+      googleEvents = items;
       renderGoogleEvents();
-      googleSetStatus(`Connected (read-only) — ${googleEvents.length} Google ${googleEvents.length === 1 ? 'event' : 'events'} in ${monthTitle(state.month)}.`, 'ok');
+      googleSetStatus(`Connected (read-only) — ${googleEvents.length} Google ${googleEvents.length === 1 ? 'event' : 'events'} in ${monthTitle(month)}.`, 'ok');
     } catch (error) {
+      if (requestId !== googleRequestId) return;
       googleSetStatus('Could not read Google Calendar from this browser. Check your connection, then try connecting again.', 'error');
     }
   }
@@ -1270,22 +1253,18 @@
       googleSetStatus('Google sign-in library did not load. Check your connection and tap Connect again.', 'error');
       return;
     }
-    if (!googleTokenClient) {
-      googleTokenClient = window.google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: GOOGLE_SCOPE,
-        callback: (response) => {
-          if (response.error) {
-            googleSetStatus('Google sign-in was cancelled or blocked. You can try again — nothing was changed.', 'error');
-            return;
-          }
-          const current = loadGoogleConfig();
-          saveGoogleConfig({ clientId, token: response.access_token, expiresAt: Date.now() + (Number(response.expires_in) || 3600) * 1000 });
-          void current;
-          googleLoadEvents();
+    googleTokenClient = window.google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: GOOGLE_SCOPE,
+      callback: (response) => {
+        if (response.error) {
+          googleSetStatus('Google sign-in was cancelled or blocked. You can try again.', 'error');
+          return;
         }
-      });
-    }
+        saveGoogleConfig({ clientId, token: response.access_token, expiresAt: Date.now() + (Number(response.expires_in) || 3600) * 1000 });
+        googleLoadEvents();
+      }
+    });
     googleTokenClient.requestAccessToken({ prompt: '' });
   }
   function googleInit() {
@@ -1293,19 +1272,29 @@
     if (cfg.clientId) byId('googleClientId').value = cfg.clientId;
     byId('googleClientId').addEventListener('change', (event) => {
       const current = loadGoogleConfig();
-      saveGoogleConfig({ ...current, clientId: event.target.value.trim() });
+      const clientId = event.target.value.trim();
+      if (clientId === current.clientId) return;
+      ++googleRequestId;
+      googleRequestedMonth = null;
+      googleEvents = [];
+      saveGoogleConfig({ clientId, token: '', expiresAt: 0 });
+      renderGoogleEvents();
+      googleSetStatus('Client ID updated. Connect to view your Google Calendar.');
     });
     byId('googleConnect').addEventListener('click', googleConnect);
     byId('googleDisconnect').addEventListener('click', () => {
+      ++googleRequestId;
+      googleRequestedMonth = null;
       clearGoogleConfig();
       googleEvents = [];
       googleTokenClient = null;
+      byId('googleClientId').value = '';
       renderGoogleEvents();
       googleSetStatus('Disconnected. Your Google Client ID and sign-in token were removed from this browser.');
     });
     renderGoogleEvents();
     if (cfg.token) googleLoadEvents();
-    else googleSetStatus('Not connected. The one-way buttons above still work without connecting.');
+    else googleSetStatus('Not connected. The .ics export works without connecting.');
   }
 
   bindEvents();
