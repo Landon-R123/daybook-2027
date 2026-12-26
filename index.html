@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0b0c10" />
     <title>Daybook — Personal dashboard</title>
-    <link rel="stylesheet" href="styles.css?v=202712" />
+    <link rel="stylesheet" href="styles.css?v=202713" />
     <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <script src="app.js?v=202712" defer></script>
+    <script src="app.js?v=202713" defer></script>
   </head>
   <body>
     <div class="app-shell">
@@ -335,6 +335,20 @@
                     <span id="countdownProgressBar"></span>
                   </div>
                   <p class="countdown-sub" id="countdownSub"></p>
+                </section>
+
+                <!-- Friday savings challenge (mini, on the dashboard) -->
+                <section class="panel-card savings-mini-card" aria-labelledby="savingsMiniTitle">
+                  <p class="section-kicker">FRIDAY SAVINGS CHALLENGE</p>
+                  <h2 id="savingsMiniTitle" class="visually-hidden">Weekly savings challenge</h2>
+                  <div class="savings-mini-main">
+                    <strong id="savingsTotal">—</strong>
+                    <span>saved in 2027<br />$5–$260 in $5 increments</span>
+                  </div>
+                  <p class="savings-mini-detail" id="savingsMiniDetail"></p>
+                  <button type="button" class="text-button savings-mini-link" data-go-view="goals">
+                    Open savings tracker <span aria-hidden="true">→</span>
+                  </button>
                 </section>
 
                 <section class="dashboard-note-card">
@@ -1024,6 +1038,59 @@
                     step="5"
                 /></label>
               </div>
+            </section>
+            <!-- Friday savings challenge tracker (browser-local) -->
+            <section class="panel-card savings-card" aria-labelledby="savingsTitle">
+              <div class="section-heading">
+                <div>
+                  <p class="section-kicker">SAVER'S MATCH · FRIDAY CHALLENGE</p>
+                  <h2 id="savingsTitle">Save in $5 increments each Friday</h2>
+                </div>
+                <span class="count-pill" id="savingsWeekCount">0 of 53 Fridays</span>
+              </div>
+              <p class="card-description savings-intro">
+                Choose an amount from $5 to $260 in $5 increments each Friday.
+                Mark the Friday you saved, jot a note if you like, and watch the
+                total grow.
+                Your Friday Google Calendar reminder handles the nudge; this
+                tracker just keeps score, here in this browser only.
+              </p>
+              <div class="savings-summary">
+                <div class="savings-stat">
+                  <small>TOTAL SAVED</small><strong id="savingsTotalMain">$0</strong><span id="savingsTotalSub">in 2027 so far</span>
+                </div>
+                <div class="savings-stat">
+                  <small>NEXT FRIDAY</small><strong id="savingsThisFriday">$5–$260</strong><span id="savingsThisFridaySub"></span>
+                </div>
+                <div class="savings-stat">
+                  <small>CHALLENGE RANGE</small><strong id="savingsPace">$5–$260</strong><span>in $5 increments each Friday</span>
+                </div>
+              </div>
+              <form id="savingsForm" class="savings-form">
+                <label class="field-label">Friday saved on
+                  <input id="savingsDate" type="date" min="2027-01-01" max="2027-12-31" required />
+                </label>
+                <label class="field-label">Amount ($)
+                  <input id="savingsAmount" type="number" min="5" max="260" step="5" value="5" required />
+                </label>
+                <label class="field-label savings-note-field">Note (optional)
+                  <input id="savingsNote" type="text" maxlength="120" placeholder="e.g. piggy bank, savings jar" />
+                </label>
+                <button class="button button-dark savings-submit" type="submit">
+                  Mark Friday saved <span aria-hidden="true">＋</span>
+                </button>
+              </form>
+              <p class="savings-form-hint" id="savingsFormHint">
+                Pick any Friday in 2027 and enter $5–$260 in $5 increments.
+                Saving the same Friday again updates its entry.
+              </p>
+              <div class="savings-progress" aria-hidden="true">
+                <span id="savingsProgressBar"></span>
+              </div>
+              <div class="savings-list" id="savingsList"></div>
+              <p class="empty-copy" id="savingsEmpty">
+                No Fridays marked yet. Your first $5 can start this week.
+              </p>
             </section>
           </section>
           <!-- Driving log -->

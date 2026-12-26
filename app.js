@@ -27,6 +27,7 @@
       tasks: {},
       drives: [],
       targets: { water: 8, sleep: 8, walk: 20 },
+      savings: [],
       goals: [
         { id: makeId(), name: 'Schoolwork focus sessions', target: 5, unit: 'sessions', period: 'week', progressByPeriod: {}, dailyMet: {}, notes: {} },
         { id: makeId(), name: 'Workouts', target: 3, unit: 'workouts', period: 'week', progressByPeriod: {}, dailyMet: {}, notes: {} },
@@ -49,6 +50,14 @@
       habits: value.habits && typeof value.habits === 'object' ? value.habits : {},
       tasks: value.tasks && typeof value.tasks === 'object' ? value.tasks : {},
       drives: Array.isArray(value.drives) ? value.drives : [],
+      savings: Array.isArray(value.savings) ? value.savings
+        .filter((item) => item && typeof item === 'object' && isValidDate(item.date) && dateFromISO(item.date).getDay() === 5 && Number.isInteger(Number(item.amount)) && Number(item.amount) >= 5 && Number(item.amount) <= 260 && Number(item.amount) % 5 === 0)
+        .map((item) => ({
+          id: String(item.id || makeId()),
+          date: String(item.date),
+          amount: Number(item.amount),
+          note: String(item.note || '').slice(0, 120)
+        })) : [],
       goals: Array.isArray(value.goals) ? value.goals.map((goal) => ({
         id: goal.id || makeId(),
         name: String(goal.name || 'Untitled goal'),
@@ -585,11 +594,132 @@
     renderDay();
     renderDashboard();
     renderCountdown();
+    renderSavings();
     renderFullCalendar();
     renderGoals();
     renderCarryovers();
     renderDriving();
     if (loadGoogleConfig().token && googleRequestedMonth !== state.month) googleLoadEvents();
+  }
+
+  // Friday savings challenge: $5–$260 in $5 increments, stored only in
+  // this browser's planner state (state.savings, included in backups).
+  const SAVINGS_FRIDAYS = (() => {
+    const fridays = [];
+    const first = new Date(YEAR, 0, 1, 12);
+    const offset = (5 - first.getDay() + 7) % 7; // days until the first Friday
+    first.setDate(first.getDate() + offset);
+    for (let day = new Date(first); day.getFullYear() === YEAR; day.setDate(day.getDate() + 7)) {
+      fridays.push(isoDate(day));
+    }
+    return fridays;
+  })();
+
+  function savingsTotal() {
+    return (Array.isArray(state.savings) ? state.savings : []).reduce((sum, item) => sum + positive(item.amount, 0), 0);
+  }
+
+  function nextSavingsFriday() {
+    const today = isoDate(new Date());
+    const upcoming = SAVINGS_FRIDAYS.find((friday) => friday >= today);
+    return upcoming || SAVINGS_FRIDAYS[SAVINGS_FRIDAYS.length - 1] || '2027-01-01';
+  }
+
+  function formatMoney(value) {
+    const amount = positive(value, 0);
+    return `$${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
+  }
+
+  function renderSavings() {
+    const totalEl = byId('savingsTotal');
+    if (!totalEl) return;
+    const entries = Array.isArray(state.savings) ? state.savings : [];
+    const total = savingsTotal();
+    const markedFridays = new Set(entries.map((item) => item.date));
+    const count = markedFridays.size;
+    const nextFriday = nextSavingsFriday();
+    const challengeEnded = isoDate(new Date()) > '2027-12-31';
+    const nextEntry = entries.find((item) => item.date === nextFriday);
+    const fridayLabel = (value) => dateFromISO(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+    totalEl.textContent = formatMoney(total);
+    const miniDetail = byId('savingsMiniDetail');
+    if (miniDetail) {
+      miniDetail.textContent = challengeEnded
+        ? 'The 2027 challenge is complete.'
+        : nextEntry
+          ? `${formatMoney(nextEntry.amount)} saved for Friday, ${fridayLabel(nextFriday)}`
+          : `Next up: Friday, ${fridayLabel(nextFriday)} — choose $5–$260`;
+    }
+    byId('savingsTotalMain').textContent = formatMoney(total);
+    byId('savingsTotalSub').textContent = `${count} ${count === 1 ? 'Friday' : 'Fridays'} saved · ${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`;
+    byId('savingsWeekCount').textContent = `${count} of ${SAVINGS_FRIDAYS.length} Fridays`;
+    byId('savingsThisFriday').textContent = challengeEnded ? 'Complete' : nextEntry ? `${formatMoney(nextEntry.amount)} saved ✓` : '$5–$260';
+    byId('savingsThisFridaySub').textContent = challengeEnded ? '2027 has ended' : nextEntry
+      ? `for Friday, ${fridayLabel(nextFriday)}`
+      : `choose an amount for ${fridayLabel(nextFriday)}`;
+    byId('savingsProgressBar').style.width = `${SAVINGS_FRIDAYS.length ? Math.min(100, Math.round((count / SAVINGS_FRIDAYS.length) * 100)) : 0}%`;
+
+    const dateInput = byId('savingsDate');
+    if (dateInput && !dateInput.value) dateInput.value = nextFriday;
+
+    const sorted = [...entries].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
+    byId('savingsEmpty').hidden = sorted.length > 0;
+    byId('savingsList').innerHTML = sorted.map((item) => `
+      <article class="savings-item" data-id="${escapeHtml(item.id)}">
+        <span class="savings-item-check" aria-hidden="true">✓</span>
+        <span class="savings-item-copy">
+          <strong>${formatMoney(item.amount)} saved</strong>
+          <small>${escapeHtml(formatShortDate(item.date))}${item.note ? ` · ${escapeHtml(item.note)}` : ''}</small>
+        </span>
+        <button type="button" class="delete-button" data-savings-action="delete" aria-label="Remove this Friday savings entry">×</button>
+      </article>`).join('');
+  }
+
+  function bindSavings() {
+    const form = byId('savingsForm');
+    if (!form) return;
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const date = byId('savingsDate').value;
+      const amount = Number(byId('savingsAmount').value);
+      if (!isValidDate(date)) {
+        showToast('Pick a Friday in 2027 first.');
+        return;
+      }
+      const dayOfWeek = dateFromISO(date).getDay();
+      if (dayOfWeek !== 5) {
+        showToast('That date is not a Friday — the challenge is for Fridays. Pick the Friday of that week.');
+        return;
+      }
+      if (!Number.isInteger(amount) || amount < 5 || amount > 260 || amount % 5 !== 0) {
+        showToast('Choose $5 to $260 in $5 increments.');
+        return;
+      }
+      if (!Array.isArray(state.savings)) state.savings = [];
+      const existing = state.savings.find((item) => item.date === date);
+      if (existing) {
+        existing.amount = amount;
+        existing.note = byId('savingsNote').value.trim().slice(0, 120);
+        showToast(`Updated ${formatShortDate(date)} to ${formatMoney(amount)}.`);
+      } else {
+        state.savings.push({ id: makeId(), date, amount, note: byId('savingsNote').value.trim().slice(0, 120) });
+        showToast(`Recorded ${formatMoney(amount)} for ${formatShortDate(date)}. Nice work.`);
+      }
+      byId('savingsNote').value = '';
+      saveState();
+      renderSavings();
+    });
+    byId('savingsList').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-savings-action="delete"]');
+      if (!button) return;
+      const card = button.closest('[data-id]');
+      if (!card) return;
+      state.savings = (Array.isArray(state.savings) ? state.savings : []).filter((item) => item.id !== card.dataset.id);
+      saveState();
+      renderSavings();
+      showToast('Friday savings entry removed.');
+    });
   }
 
   function updateHabitInput(field, value) {
@@ -1298,8 +1428,10 @@
   }
 
   bindEvents();
+  bindSavings();
   haInit();
   googleInit();
   renderAll();
   setInterval(renderCountdown, 60000);
+  setInterval(renderSavings, 60000);
 })();
